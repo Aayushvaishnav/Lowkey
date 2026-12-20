@@ -19,7 +19,7 @@ Alpha update focused on theme readability, navigation bar polish, vector key ico
 
 #### Navigation Bar & Keyboard Icons
 - **System navigation bar integration:** Added `navigationBarsPadding()`, synced light/dark system navigation bar icon appearance with the active theme's background luminance (with `isNavigationBarContrastEnforced = false` on Android 10+), and removed the duplicate in-keyboard dismiss chevron.
-- **Removed bottom utility mic strip:** Removed the bottom-left microphone strip from `KeyboardRoot` (voice input remains available via the toolbar and overflow drawer).
+- **Removed bottom-left mic icon:** Removed the microphone icon from the bottom utility strip in `KeyboardRoot` while preserving the `40.dp` bottom spacing so keys clear the bottom edge (voice input remains available via the toolbar and overflow drawer).
 - **Updated number/symbol layout:** Changed `Simple Symbols` (`1/2` and `2/2`) to a 5-row layout with `+ × ÷ = / _ < > [ ]`, `! @ # ₹ % ^ & * ( )`, `1/2 - ' " : ; , ? ⌫`, and `ABC , Space . ↵`, keeping height consistent when switching between layers.
 - **Vector key icons:** Replaced emoji/glyph labels on the Emoji, Search, Send, and Enter keys with Material vector icons, and updated the Tools toolbar icon to `OpenWith`.
 
@@ -28,6 +28,7 @@ Alpha update focused on theme readability, navigation bar polish, vector key ico
 
 ### CI & Release Automation
 - Added `CHANGELOG.md` and automated release notes extraction with appended APK SHA-256 checksums in `.github/workflows/release.yml`.
+- Added persistent release keystore signing support via `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` GitHub Secrets (falling back to the debug keystore if unset) so future updates install in place without uninstalling.
 
 ### Requirements & Installation
 - **Android:** 8.0+ (`minSdk 26`, `targetSdk 36`)

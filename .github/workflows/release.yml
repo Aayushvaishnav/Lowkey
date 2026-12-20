@@ -31,7 +31,33 @@ jobs:
             yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           fi
 
+      - name: Configure release signing keystore
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "${KEYSTORE_BASE64}" ] && [ -n "${KEYSTORE_PASSWORD}" ] && [ -n "${KEY_ALIAS}" ] && [ -n "${KEY_PASSWORD}" ]; then
+            KS_PATH="${RUNNER_TEMP}/lowkey-release.jks"
+            printf '%s' "${KEYSTORE_BASE64}" | tr -d '[:space:]' | base64 -d > "${KS_PATH}"
+            if [ ! -s "${KS_PATH}" ]; then
+              echo "::error::Decoded release keystore is empty."
+              exit 1
+            fi
+            echo "keystore_path=${KS_PATH}" >> "$GITHUB_OUTPUT"
+            echo "Release signing configured with persistent keystore."
+          else
+            echo "::warning::Release signing secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) are not all set; falling back to an ephemeral debug keystore. APKs built without these secrets cannot update previously installed builds without uninstalling first."
+          fi
+
       - name: Run unit tests and build release APK
+        env:
+          KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew testDebugUnitTest assembleRelease --no-daemon --stacktrace

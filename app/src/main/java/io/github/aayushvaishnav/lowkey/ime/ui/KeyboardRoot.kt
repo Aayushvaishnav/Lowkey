@@ -304,6 +304,14 @@ fun KeyboardRoot(
             }
         }
 
+        // Preserve bottom strip height (previously held the mic icon) so keys don't stick to the bottom edge
+        Spacer(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .background(bgColor),
+        )
+
         if (prefs.bottomMarginDp > 0) {
             Spacer(
                 modifier = Modifier
