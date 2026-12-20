@@ -81,4 +81,25 @@ class ThemeAndLayoutSerializationTest {
         val lux = BuiltInThemes.LUXURY_BLACK_GOLD
         assertTrue(KeyboardThemeSpec.contrastRatio(lux.secondaryTextColor, lux.keyBackgroundColor) >= 4.5)
     }
+
+    @Test
+    fun symSimpleMatchesFiveRowLayoutWithUniqueIds() {
+        val sym = BuiltInLayouts.SYM_SIMPLE
+        assertEquals(5, sym.rows.size)
+        assertEquals(5, sym.secondaryRows.size)
+
+        assertEquals(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"), sym.rows[0].keys.map { it.label })
+        assertEquals(listOf("+", "×", "÷", "=", "/", "_", "<", ">", "[", "]"), sym.rows[1].keys.map { it.label })
+        assertEquals(listOf("!", "@", "#", "₹", "%", "^", "&", "*", "(", ")"), sym.rows[2].keys.map { it.label })
+        assertEquals(listOf("1/2", "-", "'", "\"", ":", ";", ",", "?", "⌫"), sym.rows[3].keys.map { it.label })
+        assertEquals(listOf("ABC", ",", "Space", ".", "↵"), sym.rows[4].keys.map { it.label })
+
+        val page1Ids = sym.rows.flatMap { r -> r.keys.map { it.id } }
+        assertEquals("Page 1 key IDs must be unique", page1Ids.size, page1Ids.toSet().size)
+
+        val page2Ids = sym.secondaryRows.flatMap { r -> r.keys.map { it.id } }
+        assertEquals("Page 2 key IDs must be unique", page2Ids.size, page2Ids.toSet().size)
+
+        assertTrue(KeyboardLayoutSpec.fromJson(KeyboardLayoutSpec.toJson(sym)).isSuccess)
+    }
 }

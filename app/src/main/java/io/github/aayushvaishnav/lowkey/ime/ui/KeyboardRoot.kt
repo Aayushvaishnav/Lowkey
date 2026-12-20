@@ -13,33 +13,19 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import io.github.aayushvaishnav.lowkey.asr.AsrModelDescriptor
 import io.github.aayushvaishnav.lowkey.asr.VoiceSessionState
-import io.github.aayushvaishnav.lowkey.asr.VoiceSessionStatus
 import io.github.aayushvaishnav.lowkey.core.animation.KeyPressEffect
 import io.github.aayushvaishnav.lowkey.core.animation.PanelTransitionStyle
 import io.github.aayushvaishnav.lowkey.core.db.ClipboardItemEntity
@@ -52,7 +38,6 @@ import io.github.aayushvaishnav.lowkey.core.layout.KeyboardLayoutSpec
 import io.github.aayushvaishnav.lowkey.core.prefs.KeyboardMode
 import io.github.aayushvaishnav.lowkey.core.prefs.ToolbarSlot
 import io.github.aayushvaishnav.lowkey.core.prefs.UserPreferences
-import io.github.aayushvaishnav.lowkey.core.prefs.VoiceTriggerMode
 import io.github.aayushvaishnav.lowkey.core.theme.KeyboardThemeSpec
 import io.github.aayushvaishnav.lowkey.ime.ActivePanel
 import io.github.aayushvaishnav.lowkey.ime.KeyboardUiState
@@ -129,8 +114,6 @@ fun KeyboardRoot(
     }
 
     val bgColor = Color(theme.backgroundColor)
-    val fgColor = Color(theme.contentColorOn(theme.backgroundColor))
-    val accentColor = Color(theme.accentColor)
 
     Column(
         modifier = Modifier
@@ -318,71 +301,6 @@ fun KeyboardRoot(
                         onOpenSettings = onOpenSettings,
                     )
                 }
-            }
-        }
-
-        // Bottom Utility Strip (Dedicated Local Mic Left; system nav bar provides keyboard dismiss chevron)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .background(bgColor)
-                .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.Start,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val micActive = effectivePanel == ActivePanel.VOICE || voiceState.status == VoiceSessionStatus.LISTENING
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .pointerInput(prefs.voiceTriggerMode, effectivePanel, voiceState.status) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            val downMs = System.nanoTime() / 1_000_000L
-                            val wasListening = voiceState.status == VoiceSessionStatus.LISTENING
-                            val wasVoicePanel = effectivePanel == ActivePanel.VOICE
-                            when (prefs.voiceTriggerMode) {
-                                VoiceTriggerMode.HOLD -> {
-                                    onSelectPanel(ActivePanel.VOICE)
-                                    onStartVoice()
-                                    waitForUpOrCancellation()
-                                    onStopVoice()
-                                }
-                                VoiceTriggerMode.TAP -> {
-                                    val up = waitForUpOrCancellation()
-                                    if (up != null) {
-                                        if (wasVoicePanel) {
-                                            if (wasListening) onStopVoice()
-                                            else onSelectPanel(ActivePanel.KEYBOARD)
-                                        } else {
-                                            onSelectPanel(ActivePanel.VOICE)
-                                            onStartVoice()
-                                        }
-                                    }
-                                }
-                                VoiceTriggerMode.BOTH -> {
-                                    if (!wasListening) {
-                                        onSelectPanel(ActivePanel.VOICE)
-                                        onStartVoice()
-                                    }
-                                    waitForUpOrCancellation()
-                                    val heldMs = (System.nanoTime() / 1_000_000L) - downMs
-                                    if (wasListening || heldMs >= 350L) {
-                                        onStopVoice()
-                                    }
-                                }
-                            }
-                        }
-                    },
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Mic,
-                    contentDescription = "Local Voice Input",
-                    tint = if (micActive) accentColor else fgColor.copy(alpha = 0.85f),
-                    modifier = Modifier.size(22.dp),
-                )
             }
         }
 

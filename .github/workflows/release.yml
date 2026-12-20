@@ -101,11 +101,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          PRERELEASE_FLAG=""
+          PRERELEASE_FLAG="--prerelease=false"
           TITLE="Lowkey ${TAG}"
-          if [[ "${TAG}" == *"alpha"* || "${TAG}" == *"beta"* || "${TAG}" == *"rc"* ]]; then
-            PRERELEASE_FLAG="--prerelease"
-          fi
 
           if gh release view "${TAG}" > /dev/null 2>&1; then
             if [[ "${{ steps.notes.outputs.has_notes }}" == "true" ]]; then

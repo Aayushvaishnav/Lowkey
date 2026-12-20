@@ -19,6 +19,8 @@ Alpha update focused on theme readability, navigation bar polish, vector key ico
 
 #### Navigation Bar & Keyboard Icons
 - **System navigation bar integration:** Added `navigationBarsPadding()`, synced light/dark system navigation bar icon appearance with the active theme's background luminance (with `isNavigationBarContrastEnforced = false` on Android 10+), and removed the duplicate in-keyboard dismiss chevron.
+- **Removed bottom utility mic strip:** Removed the bottom-left microphone strip from `KeyboardRoot` (voice input remains available via the toolbar and overflow drawer).
+- **Updated number/symbol layout:** Changed `Simple Symbols` (`1/2` and `2/2`) to a 5-row layout with `+ × ÷ = / _ < > [ ]`, `! @ # ₹ % ^ & * ( )`, `1/2 - ' " : ; , ? ⌫`, and `ABC , Space . ↵`, keeping height consistent when switching between layers.
 - **Vector key icons:** Replaced emoji/glyph labels on the Emoji, Search, Send, and Enter keys with Material vector icons, and updated the Tools toolbar icon to `OpenWith`.
 
 #### IME Action Handling
