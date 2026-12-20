@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lowkey</string>
+    <string name="ime_name">Lowkey Keyboard</string>
+    <string name="subtype_en_in">English (India)</string>
+    <string name="subtype_en_us">English (US)</string>
+</resources>

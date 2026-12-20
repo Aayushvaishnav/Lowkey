@@ -1,0 +1,25 @@
+# Local planning & reference docs
+docs/
+
+# Gradle & Android build outputs
+.gradle/
+.kotlin/
+build/
+*/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Local configuration & signing secrets
+local.properties
+*.jks
+*.keystore
+
+# IDE & OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
