@@ -157,13 +157,6 @@ fun SettingsScreen(
                 onCheckedChange = { scope.launch { app.preferencesRepository.setShowToolbar(it) } },
             )
             OneUiDivider()
-            OneUiToggleRow(
-                title = "High contrast keyboard",
-                subtitle = "Overrides active theme with High Contrast Yellow",
-                checked = prefs.highContrastMode,
-                onCheckedChange = { scope.launch { app.preferencesRepository.setHighContrastMode(it) } },
-            )
-            OneUiDivider()
             OneUiNavRow(
                 title = "Theme",
                 subtitle = "$activeThemeName · Works in Dark Mode",

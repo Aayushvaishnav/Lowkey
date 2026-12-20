@@ -18,8 +18,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SentimentSatisfiedAlt
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -246,7 +253,7 @@ fun KeyboardSurface(
                 OneHandedSideStrip(
                     isLeftSide = true,
                     accent = Color(theme.accentColor),
-                    textColor = Color(theme.keyTextColor),
+                    textColor = Color(theme.contentColorOn(theme.backgroundColor)),
                     onFlip = { onModeSwitchRequest(KeyboardMode.ONE_HANDED_LEFT) },
                     onExpand = { onModeSwitchRequest(KeyboardMode.STANDARD) },
                     modifier = Modifier.width(52.dp).align(Alignment.CenterVertically),
@@ -668,7 +675,7 @@ fun KeyboardSurface(
                             ) {
                                 Text(
                                     text = label,
-                                    color = Color(theme.keyTextColor),
+                                    color = Color(theme.contentColorOn(theme.keyPressedColor)),
                                     fontSize = (24 * fontScale).sp,
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = fontFamily,
@@ -711,7 +718,7 @@ fun KeyboardSurface(
                                 ) {
                                     Text(
                                         text = alt,
-                                        color = Color(theme.keyTextColor),
+                                        color = Color(theme.contentColorOn(theme.keyBackgroundColor)),
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.Medium,
                                     )
@@ -726,7 +733,7 @@ fun KeyboardSurface(
                 OneHandedSideStrip(
                     isLeftSide = false,
                     accent = Color(theme.accentColor),
-                    textColor = Color(theme.keyTextColor),
+                    textColor = Color(theme.contentColorOn(theme.backgroundColor)),
                     onFlip = { onModeSwitchRequest(KeyboardMode.ONE_HANDED_RIGHT) },
                     onExpand = { onModeSwitchRequest(KeyboardMode.STANDARD) },
                     modifier = Modifier.width(52.dp).align(Alignment.CenterVertically),
@@ -794,16 +801,18 @@ private fun KeyCap(
     val corner = (if (isMiniature) theme.keyCornerRadiusDp * 0.45f else theme.keyCornerRadiusDp).dp
     val shape = RoundedCornerShape(corner)
 
-    val baseBg = when {
-        isPressed -> Color(theme.keyPressedColor)
-        keySpec.action == KeyActionType.ENTER -> Color(theme.actionKeyColor)
-        keySpec.isModifier -> Color(theme.modifierKeyColor)
-        else -> Color(theme.keyBackgroundColor)
-    }.copy(alpha = theme.keyOpacity.coerceIn(0.15f, 1f))
+    val baseBgArgb = when {
+        isPressed -> theme.keyPressedColor
+        keySpec.action == KeyActionType.ENTER -> theme.actionKeyColor
+        keySpec.isModifier -> theme.modifierKeyColor
+        else -> theme.keyBackgroundColor
+    }
+    val baseBg = Color(baseBgArgb).copy(alpha = theme.keyOpacity.coerceIn(0.15f, 1f))
 
     val textColor = when {
-        keySpec.action == KeyActionType.SHIFT && isShiftActive -> Color(theme.accentColor)
-        else -> Color(theme.keyTextColor)
+        keySpec.action == KeyActionType.SHIFT && isShiftActive ->
+            Color(theme.contentColorOn(baseBgArgb, theme.accentColor, minContrast = 3.0))
+        else -> Color(theme.contentColorOn(baseBgArgb, theme.keyTextColor))
     }
 
     val borderWidth = when {
@@ -812,7 +821,7 @@ private fun KeyCap(
         else -> 0.dp
     }
     val borderColor = theme.keyBorderColor?.let { Color(it) }
-        ?: Color(theme.keyTextColor).copy(alpha = 0.22f)
+        ?: Color(theme.contentColorOn(baseBgArgb)).copy(alpha = 0.22f)
 
     val scale = if (isPressed && fxConfig.pressEffect == KeyPressEffect.SCALE_BOUNCE && !isMiniature) {
         0.90f
@@ -838,7 +847,7 @@ private fun KeyCap(
         if (hint != null) {
             Text(
                 text = hint,
-                color = Color(theme.secondaryTextColor),
+                color = Color(theme.contentColorOn(baseBgArgb, theme.secondaryTextColor, minContrast = 3.5)),
                 fontSize = (9.5f * fontScale).sp,
                 maxLines = 1,
                 modifier = Modifier
@@ -847,16 +856,60 @@ private fun KeyCap(
             )
         }
 
-        Text(
-            text = if (isShiftCaps) "⇪" else label,
-            color = textColor,
-            fontSize = fontSizeSp.sp,
-            fontWeight = if (theme.fontBold || keySpec.isModifier) FontWeight.SemiBold else FontWeight.Normal,
-            fontFamily = fontFamily,
-            maxLines = 1,
-            overflow = TextOverflow.Clip,
-            modifier = Modifier.align(Alignment.Center),
-        )
+        when {
+            keySpec.action == KeyActionType.EMOJI -> {
+                Icon(
+                    imageVector = Icons.Rounded.SentimentSatisfiedAlt,
+                    contentDescription = "Emoji",
+                    tint = textColor,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size((if (isMiniature) 11f else 22f * fontScale).dp),
+                )
+            }
+            keySpec.action == KeyActionType.ENTER && (label == "Search" || label == "🔍") -> {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = "Search",
+                    tint = textColor,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size((if (isMiniature) 11f else 22f * fontScale).dp),
+                )
+            }
+            keySpec.action == KeyActionType.ENTER && (label == "Send" || label == "➤") -> {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.Send,
+                    contentDescription = "Send",
+                    tint = textColor,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size((if (isMiniature) 11f else 20f * fontScale).dp),
+                )
+            }
+            keySpec.action == KeyActionType.ENTER && label == "↵" -> {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardReturn,
+                    contentDescription = "Enter",
+                    tint = textColor,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size((if (isMiniature) 11f else 22f * fontScale).dp),
+                )
+            }
+            else -> {
+                Text(
+                    text = if (isShiftCaps) "⇪" else label,
+                    color = textColor,
+                    fontSize = fontSizeSp.sp,
+                    fontWeight = if (theme.fontBold || keySpec.isModifier) FontWeight.SemiBold else FontWeight.Normal,
+                    fontFamily = fontFamily,
+                    maxLines = 1,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        }
     }
 }
 

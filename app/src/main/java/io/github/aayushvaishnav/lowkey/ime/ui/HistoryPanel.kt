@@ -89,8 +89,8 @@ fun HistoryPanel(
 
     val bg = Color(theme.backgroundColor)
     val cardBg = Color(theme.modifierKeyColor)
-    val fg = Color(theme.keyTextColor)
-    val secondary = Color(theme.secondaryTextColor)
+    val fg = Color(theme.contentColorOn(theme.backgroundColor))
+    val secondary = Color(theme.contentColorOn(theme.backgroundColor, theme.secondaryTextColor, minContrast = 3.5))
     val accent = Color(theme.accentColor)
 
     Column(

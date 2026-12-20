@@ -145,16 +145,35 @@ class InputController(
         val ic = inputConnectionProvider() ?: return
         flushSessionSentence()
         val info = editorInfoProvider()
-        val actionId = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+        val imeOptions = info?.imeOptions ?: 0
+        val actionId = imeOptions and EditorInfo.IME_MASK_ACTION
+        val noEnterAction = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
         val isMultiLine = ((info?.inputType ?: 0) and android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
-        if (!isMultiLine && actionId != EditorInfo.IME_ACTION_NONE && actionId != EditorInfo.IME_ACTION_UNSPECIFIED) {
-            ic.performEditorAction(actionId)
-        } else {
-            ic.commitText("\n", 1)
-            stateEngine.recordEdit(inserted = "\n", deleted = "")
+        val hasExplicitAction = !noEnterAction &&
+            actionId != EditorInfo.IME_ACTION_NONE &&
+            actionId != EditorInfo.IME_ACTION_UNSPECIFIED
+
+        when {
+            hasExplicitAction -> {
+                if (!ic.performEditorAction(actionId)) {
+                    sendEnterKeyEvent(ic)
+                }
+            }
+            !isMultiLine -> {
+                sendEnterKeyEvent(ic)
+            }
+            else -> {
+                ic.commitText("\n", 1)
+                stateEngine.recordEdit(inserted = "\n", deleted = "")
+            }
         }
         refreshWordState()
         onTextMutated()
+    }
+
+    private fun sendEnterKeyEvent(ic: InputConnection) {
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
 
     fun undo(): Boolean {

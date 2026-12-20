@@ -3,6 +3,7 @@ package io.github.aayushvaishnav.lowkey.core.theme
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.math.pow
 
 @Serializable
 data class KeyboardThemeSpec(
@@ -30,8 +31,49 @@ data class KeyboardThemeSpec(
     val fontFamily: String = "system",
     val fontBold: Boolean = false,
 ) {
+    /**
+     * Returns [preferredArgb] when it achieves at least [minContrast] against [backgroundArgb];
+     * otherwise picks a high-contrast neutral light or dark foreground.
+     */
+    fun contentColorOn(
+        backgroundArgb: Long,
+        preferredArgb: Long = keyTextColor,
+        minContrast: Double = 4.5,
+    ): Long {
+        if (contrastRatio(preferredArgb, backgroundArgb) >= minContrast) return preferredArgb
+        val softLight = contrastRatio(DEFAULT_ON_DARK, backgroundArgb)
+        val softDark = contrastRatio(DEFAULT_ON_LIGHT, backgroundArgb)
+        val softBest = if (softLight >= softDark) DEFAULT_ON_DARK else DEFAULT_ON_LIGHT
+        if (maxOf(softLight, softDark) >= minContrast) return softBest
+        val pureWhite = contrastRatio(0xFFFFFFFFL, backgroundArgb)
+        val pureBlack = contrastRatio(0xFF000000L, backgroundArgb)
+        return if (pureWhite >= pureBlack) 0xFFFFFFFFL else 0xFF000000L
+    }
+
     companion object {
         const val SCHEMA_VERSION = 1
+        private const val DEFAULT_ON_DARK = 0xFFF5F5F7L
+        private const val DEFAULT_ON_LIGHT = 0xFF181612L
+
+        fun relativeLuminance(argb: Long): Double {
+            fun linearize(channel: Long): Double {
+                val c = (channel and 0xFFL) / 255.0
+                return if (c <= 0.03928) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+            }
+            val r = linearize(argb shr 16)
+            val g = linearize(argb shr 8)
+            val b = linearize(argb)
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+
+        fun contrastRatio(fgArgb: Long, bgArgb: Long): Double {
+            val l1 = relativeLuminance(fgArgb)
+            val l2 = relativeLuminance(bgArgb)
+            val hi = maxOf(l1, l2)
+            val lo = minOf(l1, l2)
+            return (hi + 0.05) / (lo + 0.05)
+        }
+
         private val json = Json {
             ignoreUnknownKeys = true
             prettyPrint = true
@@ -95,26 +137,6 @@ object BuiltInThemes {
         fontFamily = "rounded",
     )
 
-    val SUPER_COIN = KeyboardThemeSpec(
-        id = "super_coin",
-        name = "Super Coin",
-        isBuiltIn = true,
-        backgroundColor = 0xFF3366E6,
-        backgroundGradientEnd = 0xFF2952C8,
-        keyBackgroundColor = 0xFFF0B27A,
-        keyPressedColor = 0xFFFFD166,
-        modifierKeyColor = 0xFF7AC74F,
-        actionKeyColor = 0xFF7AC74F,
-        keyTextColor = 0xFF1E1E1E,
-        secondaryTextColor = 0xFF4A3520,
-        keyBorderColor = 0xFF1A1A1A,
-        keyBorderWidthDp = 1.5f,
-        keyCornerRadiusDp = 10f,
-        toolbarBackgroundColor = 0xFF264DBB,
-        accentColor = 0xFFFFD166,
-        fontBold = true,
-    )
-
     val LUXURY_BLACK_GOLD = KeyboardThemeSpec(
         id = "luxury_black_gold",
         name = "Luxury Black & Gold",
@@ -126,7 +148,7 @@ object BuiltInThemes {
         modifierKeyColor = 0xFF1E1D1A,
         actionKeyColor = 0xFF1E1D1A,
         keyTextColor = 0xFF181612,
-        secondaryTextColor = 0xFFC5A85C,
+        secondaryTextColor = 0xFF7D6220,
         keyBorderColor = 0xFFC5A85C,
         keyBorderWidthDp = 1.2f,
         keyCornerRadiusDp = 14f,
@@ -222,7 +244,7 @@ object BuiltInThemes {
         keyBackgroundColor = 0xFF3B4252,
         keyPressedColor = 0xFF4C566A,
         modifierKeyColor = 0xFF2E3440,
-        actionKeyColor = 0xFF5E81AC,
+        actionKeyColor = 0xFF48668B,
         keyTextColor = 0xFFECEFF4,
         secondaryTextColor = 0xFF88C0D0,
         keyCornerRadiusDp = 8f,
@@ -230,36 +252,55 @@ object BuiltInThemes {
         accentColor = 0xFF88C0D0,
     )
 
-    val HIGH_CONTRAST_YELLOW = KeyboardThemeSpec(
-        id = "high_contrast_yellow",
-        name = "High Contrast Yellow",
+    val ROSE_PINE = KeyboardThemeSpec(
+        id = "rose_pine",
+        name = "Rosé Pine",
         isBuiltIn = true,
-        backgroundColor = 0xFF000000,
-        keyBackgroundColor = 0xFF121212,
-        keyPressedColor = 0xFFFFD600,
-        modifierKeyColor = 0xFF1A1A1A,
-        actionKeyColor = 0xFFFFD600,
-        keyTextColor = 0xFFFFEA00,
-        secondaryTextColor = 0xFFFFFFFF,
-        keyBorderColor = 0xFFFFEA00,
-        keyBorderWidthDp = 1.6f,
-        keyCornerRadiusDp = 6f,
-        toolbarBackgroundColor = 0xFF000000,
-        accentColor = 0xFFFFEA00,
-        fontBold = true,
+        backgroundColor = 0xFF191724,
+        backgroundGradientEnd = 0xFF1F1D2E,
+        keyBackgroundColor = 0xFF26233A,
+        keyPressedColor = 0xFF403D52,
+        modifierKeyColor = 0xFF1F1D2E,
+        actionKeyColor = 0xFF26596E,
+        keyTextColor = 0xFFE0DEF4,
+        secondaryTextColor = 0xFF908CAA,
+        keyBorderColor = 0xFF403D52,
+        keyBorderWidthDp = 0.8f,
+        keyCornerRadiusDp = 10f,
+        toolbarBackgroundColor = 0xFF191724,
+        accentColor = 0xFFEBBCBA,
+    )
+
+    val AYU_DARK = KeyboardThemeSpec(
+        id = "ayu_dark",
+        name = "Ayu Dark",
+        isBuiltIn = true,
+        backgroundColor = 0xFF0B0E14,
+        backgroundGradientEnd = 0xFF0F131A,
+        keyBackgroundColor = 0xFF1B202B,
+        keyPressedColor = 0xFF272E3C,
+        modifierKeyColor = 0xFF12161E,
+        actionKeyColor = 0xFFE6B450,
+        keyTextColor = 0xFFBFBDB6,
+        secondaryTextColor = 0xFF8A93A2,
+        keyBorderColor = 0xFF232834,
+        keyBorderWidthDp = 0.8f,
+        keyCornerRadiusDp = 9f,
+        toolbarBackgroundColor = 0xFF0B0E14,
+        accentColor = 0xFFE6B450,
     )
 
     val ALL: List<KeyboardThemeSpec> = listOf(
         OLED_DARK,
         STRAWBERRY_MILK,
-        SUPER_COIN,
         LUXURY_BLACK_GOLD,
         PASTEL_MINT,
         SIMPLE_PURPLE,
         SIMPLE_SKY,
         CYBER_NEON,
         NORD_FROST,
-        HIGH_CONTRAST_YELLOW,
+        ROSE_PINE,
+        AYU_DARK,
     )
 
     fun byId(id: String): KeyboardThemeSpec = ALL.firstOrNull { it.id == id } ?: OLED_DARK

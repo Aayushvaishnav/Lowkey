@@ -153,8 +153,7 @@ class UserThemeRepository(private val context: Context) {
 
     fun exportToJson(spec: KeyboardThemeSpec): String = KeyboardThemeSpec.toJson(spec)
 
-    fun resolveTheme(themeId: String, highContrast: Boolean): KeyboardThemeSpec {
-        if (highContrast) return BuiltInThemes.HIGH_CONTRAST_YELLOW
+    fun resolveTheme(themeId: String): KeyboardThemeSpec {
         return _userThemes.value.firstOrNull { it.id == themeId } ?: BuiltInThemes.byId(themeId)
     }
 

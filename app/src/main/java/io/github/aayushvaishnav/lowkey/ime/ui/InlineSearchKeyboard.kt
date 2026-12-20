@@ -47,8 +47,8 @@ fun InlineSearchBar(
     modifier: Modifier = Modifier,
 ) {
     val cardBg = Color(theme.modifierKeyColor)
-    val fg = Color(theme.keyTextColor)
-    val secondary = Color(theme.secondaryTextColor)
+    val fg = Color(theme.contentColorOn(theme.modifierKeyColor))
+    val secondary = Color(theme.contentColorOn(theme.modifierKeyColor, theme.secondaryTextColor, minContrast = 3.5))
     val accent = Color(theme.accentColor)
 
     Row(

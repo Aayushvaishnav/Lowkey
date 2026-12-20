@@ -53,7 +53,32 @@ class ThemeAndLayoutSerializationTest {
 
     @Test
     fun tenBuiltInThemesExistWithUniqueIds() {
+        val ids = BuiltInThemes.ALL.map { it.id }.toSet()
         assertEquals(10, BuiltInThemes.ALL.size)
-        assertEquals(10, BuiltInThemes.ALL.map { it.id }.toSet().size)
+        assertEquals(10, ids.size)
+        assertFalse(ids.contains("super_coin"))
+        assertFalse(ids.contains("high_contrast_yellow"))
+        assertTrue(ids.contains("rose_pine"))
+        assertTrue(ids.contains("ayu_dark"))
+    }
+
+    @Test
+    fun builtInThemesMaintainReadableContrast() {
+        BuiltInThemes.ALL.forEach { theme ->
+            val toolbarFg = theme.contentColorOn(theme.toolbarBackgroundColor)
+            val keyFg = theme.contentColorOn(theme.keyBackgroundColor)
+            val modFg = theme.contentColorOn(theme.modifierKeyColor)
+            val actionFg = theme.contentColorOn(theme.actionKeyColor)
+            val pressedFg = theme.contentColorOn(theme.keyPressedColor)
+
+            assertTrue("${theme.id} toolbar contrast", KeyboardThemeSpec.contrastRatio(toolbarFg, theme.toolbarBackgroundColor) >= 4.5)
+            assertTrue("${theme.id} key contrast", KeyboardThemeSpec.contrastRatio(keyFg, theme.keyBackgroundColor) >= 4.5)
+            assertTrue("${theme.id} modifier contrast", KeyboardThemeSpec.contrastRatio(modFg, theme.modifierKeyColor) >= 4.5)
+            assertTrue("${theme.id} action contrast", KeyboardThemeSpec.contrastRatio(actionFg, theme.actionKeyColor) >= 4.5)
+            assertTrue("${theme.id} pressed contrast", KeyboardThemeSpec.contrastRatio(pressedFg, theme.keyPressedColor) >= 4.5)
+        }
+
+        val lux = BuiltInThemes.LUXURY_BLACK_GOLD
+        assertTrue(KeyboardThemeSpec.contrastRatio(lux.secondaryTextColor, lux.keyBackgroundColor) >= 4.5)
     }
 }

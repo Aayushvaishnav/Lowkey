@@ -13,7 +13,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -24,11 +23,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -122,7 +121,6 @@ fun KeyboardRoot(
     onPaste: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
-    onDismissKeyboard: () -> Unit,
 ) {
     val effectivePanel = if (uiState.activePanel == ActivePanel.HISTORY && !canShowHistoryUi) {
         ActivePanel.KEYBOARD
@@ -131,13 +129,14 @@ fun KeyboardRoot(
     }
 
     val bgColor = Color(theme.backgroundColor)
-    val fgColor = Color(theme.keyTextColor)
+    val fgColor = Color(theme.contentColorOn(theme.backgroundColor))
     val accentColor = Color(theme.accentColor)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(bgColor),
+            .background(bgColor)
+            .navigationBarsPadding(),
     ) {
         // Top Toolbar (visible on main keyboard)
         if (prefs.showToolbar && effectivePanel == ActivePanel.KEYBOARD) {
@@ -322,14 +321,14 @@ fun KeyboardRoot(
             }
         }
 
-        // Samsung-style Bottom Utility Strip (Dedicated Local Mic Left, Dismiss Chevron Right)
+        // Bottom Utility Strip (Dedicated Local Mic Left; system nav bar provides keyboard dismiss chevron)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(40.dp)
                 .background(bgColor)
                 .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val micActive = effectivePanel == ActivePanel.VOICE || voiceState.status == VoiceSessionStatus.LISTENING
@@ -383,21 +382,6 @@ fun KeyboardRoot(
                     contentDescription = "Local Voice Input",
                     tint = if (micActive) accentColor else fgColor.copy(alpha = 0.85f),
                     modifier = Modifier.size(22.dp),
-                )
-            }
-
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onDismissKeyboard),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = "Dismiss keyboard",
-                    tint = fgColor.copy(alpha = 0.85f),
-                    modifier = Modifier.size(26.dp),
                 )
             }
         }

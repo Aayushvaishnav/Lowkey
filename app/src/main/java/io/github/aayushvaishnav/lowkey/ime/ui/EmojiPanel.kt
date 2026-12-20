@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SentimentSatisfiedAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -92,8 +93,8 @@ fun EmojiPanel(
 
     val bg = Color(theme.backgroundColor)
     val cardBg = Color(theme.modifierKeyColor)
-    val fg = Color(theme.keyTextColor)
-    val secondary = Color(theme.secondaryTextColor)
+    val fg = Color(theme.contentColorOn(theme.backgroundColor))
+    val secondary = Color(theme.contentColorOn(theme.backgroundColor, theme.secondaryTextColor, minContrast = 3.5))
     val accent = Color(theme.accentColor)
 
     val displayedEmojis: List<EmojiEntry> = remember(selectedCategory, searchQuery, recentEmojis) {
@@ -148,12 +149,21 @@ fun EmojiPanel(
                             }
                             .padding(horizontal = 9.dp, vertical = 5.dp),
                     ) {
-                        Text(
-                            text = tab.badge,
-                            color = if (active) accent else fg,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        if (tab == EmojiModeTab.EMOJI) {
+                            Icon(
+                                imageVector = Icons.Rounded.SentimentSatisfiedAlt,
+                                contentDescription = "Emoji",
+                                tint = if (active) accent else fg,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        } else {
+                            Text(
+                                text = tab.badge,
+                                color = if (active) accent else fg,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
                 }
 
@@ -211,7 +221,16 @@ fun EmojiPanel(
                                         .background(if (active) accent.copy(alpha = 0.22f) else Color.Transparent)
                                         .clickable { selectedCategory = catId },
                                 ) {
-                                    Text(icon, fontSize = 15.sp, color = if (active) accent else fg)
+                                    if (catId == "smileys") {
+                                        Icon(
+                                            imageVector = Icons.Rounded.SentimentSatisfiedAlt,
+                                            contentDescription = "Smileys",
+                                            tint = if (active) accent else fg,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    } else {
+                                        Text(icon, fontSize = 15.sp, color = if (active) accent else fg)
+                                    }
                                 }
                             }
                         }

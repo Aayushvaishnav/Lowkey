@@ -11,12 +11,14 @@ import android.os.VibratorManager
 import android.text.InputType
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -176,12 +178,8 @@ class LowkeyInputMethodService :
 
                 val allThemes = userThemes + BuiltInThemes.ALL
                 val activeTheme = if (lockSnapshot.isStorageAccessible) {
-                    if (prefs.highContrastMode) {
-                        BuiltInThemes.HIGH_CONTRAST_YELLOW
-                    } else {
-                        userThemes.firstOrNull { it.id == prefs.activeThemeId }
-                            ?: BuiltInThemes.byId(prefs.activeThemeId)
-                    }
+                    userThemes.firstOrNull { it.id == prefs.activeThemeId }
+                        ?: BuiltInThemes.byId(prefs.activeThemeId)
                 } else {
                     BuiltInThemes.OLED_DARK
                 }
@@ -202,6 +200,18 @@ class LowkeyInputMethodService :
 
                 val activeModel = downloadedModels.firstOrNull { it.id == prefs.activeAsrModelId }
                     ?: downloadedModels.firstOrNull()
+
+                val isLightThemeBg = io.github.aayushvaishnav.lowkey.core.theme.KeyboardThemeSpec
+                    .relativeLuminance(activeTheme.backgroundColor) > 0.5
+                LaunchedEffect(isLightThemeBg) {
+                    window?.window?.let { win ->
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            win.isNavigationBarContrastEnforced = false
+                        }
+                        WindowInsetsControllerCompat(win, win.decorView)
+                            .isAppearanceLightNavigationBars = isLightThemeBg
+                    }
+                }
 
                 KeyboardRoot(
                     uiState = uiState,
@@ -325,7 +335,6 @@ class LowkeyInputMethodService :
                     onPaste = { inputController.paste() },
                     onUndo = { inputController.undo() },
                     onRedo = { inputController.redo() },
-                    onDismissKeyboard = { requestHideSelf(0) },
                 )
             }
         }
@@ -731,12 +740,13 @@ class LowkeyInputMethodService :
     }
 
     private fun resolveImeActionLabel(imeOptions: Int): String {
-        val action = imeOptions and EditorInfo.IME_MASK_ACTION
-        return when (action) {
-            EditorInfo.IME_ACTION_SEARCH -> "🔍"
-            EditorInfo.IME_ACTION_SEND -> "➤"
+        if ((imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0) return "↵"
+        return when (imeOptions and EditorInfo.IME_MASK_ACTION) {
+            EditorInfo.IME_ACTION_SEARCH -> "Search"
+            EditorInfo.IME_ACTION_SEND -> "Send"
             EditorInfo.IME_ACTION_GO -> "Go"
             EditorInfo.IME_ACTION_NEXT -> "Next"
+            EditorInfo.IME_ACTION_PREVIOUS -> "Prev"
             EditorInfo.IME_ACTION_DONE -> "Done"
             else -> "↵"
         }

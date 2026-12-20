@@ -57,7 +57,7 @@ fun FxTab(app: LowkeyApp) {
     val scope = rememberCoroutineScope()
     val prefs by app.preferencesRepository.preferencesFlow.collectAsState(initial = UserPreferences.DEFAULT)
     val userThemes by app.userThemeRepository.userThemes.collectAsState()
-    val activeTheme = app.userThemeRepository.resolveTheme(prefs.activeThemeId, prefs.highContrastMode)
+    val activeTheme = app.userThemeRepository.resolveTheme(prefs.activeThemeId)
     val fx = prefs.fxConfig
 
     fun updateFx(transform: (io.github.aayushvaishnav.lowkey.core.animation.KeyFxConfig) -> io.github.aayushvaishnav.lowkey.core.animation.KeyFxConfig) {

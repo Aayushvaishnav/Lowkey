@@ -66,7 +66,9 @@ fun TextEditPanel(
     val bg = Color(theme.backgroundColor)
     val keyBg = Color(theme.keyBackgroundColor)
     val modBg = Color(theme.modifierKeyColor)
-    val fg = Color(theme.keyTextColor)
+    val fg = Color(theme.contentColorOn(theme.backgroundColor))
+    val keyFg = Color(theme.contentColorOn(theme.keyBackgroundColor))
+    val modFg = Color(theme.contentColorOn(theme.modifierKeyColor))
     val accent = Color(theme.accentColor)
 
     Column(
@@ -95,8 +97,8 @@ fun TextEditPanel(
                 Text("Text Editing", color = fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                EditPill("Undo", Icons.AutoMirrored.Rounded.Undo, modBg, fg, onUndo)
-                EditPill("Redo", Icons.AutoMirrored.Rounded.Redo, modBg, fg, onRedo)
+                EditPill("Undo", Icons.AutoMirrored.Rounded.Undo, modBg, modFg, onUndo)
+                EditPill("Redo", Icons.AutoMirrored.Rounded.Redo, modBg, modFg, onRedo)
             }
         }
 
@@ -113,29 +115,29 @@ fun TextEditPanel(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EditKey("Start", modBg, fg, Modifier.weight(1f), onCursorStart)
-                    EditIconKey(Icons.Rounded.KeyboardArrowUp, "Up", keyBg, fg, Modifier.weight(1f), onMoveUp)
-                    EditKey("End", modBg, fg, Modifier.weight(1f), onCursorEnd)
+                    EditKey("Start", modBg, modFg, Modifier.weight(1f), onCursorStart)
+                    EditIconKey(Icons.Rounded.KeyboardArrowUp, "Up", keyBg, keyFg, Modifier.weight(1f), onMoveUp)
+                    EditKey("End", modBg, modFg, Modifier.weight(1f), onCursorEnd)
                 }
                 Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EditIconKey(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Left", keyBg, fg, Modifier.weight(1f)) {
+                    EditIconKey(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Left", keyBg, keyFg, Modifier.weight(1f)) {
                         onMoveLeft(selectMode)
                     }
                     EditKey(
                         label = if (selectMode) "Selecting" else "Select",
                         bg = if (selectMode) accent.copy(alpha = 0.28f) else modBg,
-                        fg = if (selectMode) accent else fg,
+                        fg = if (selectMode) accent else modFg,
                         modifier = Modifier.weight(1f),
                         onClick = { selectMode = !selectMode },
                     )
-                    EditIconKey(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Right", keyBg, fg, Modifier.weight(1f)) {
+                    EditIconKey(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Right", keyBg, keyFg, Modifier.weight(1f)) {
                         onMoveRight(selectMode)
                     }
                 }
                 Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EditIconKey(Icons.Rounded.SelectAll, "Select All", modBg, fg, Modifier.weight(1f), onSelectAll)
-                    EditIconKey(Icons.Rounded.KeyboardArrowDown, "Down", keyBg, fg, Modifier.weight(1f), onMoveDown)
-                    EditIconKey(Icons.AutoMirrored.Rounded.Backspace, "Backspace", modBg, fg, Modifier.weight(1f), onBackspace)
+                    EditIconKey(Icons.Rounded.SelectAll, "Select All", modBg, modFg, Modifier.weight(1f), onSelectAll)
+                    EditIconKey(Icons.Rounded.KeyboardArrowDown, "Down", keyBg, keyFg, Modifier.weight(1f), onMoveDown)
+                    EditIconKey(Icons.AutoMirrored.Rounded.Backspace, "Backspace", modBg, modFg, Modifier.weight(1f), onBackspace)
                 }
             }
 
@@ -144,8 +146,8 @@ fun TextEditPanel(
                 modifier = Modifier.weight(0.75f).fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                EditPillColumn("Copy", Icons.Rounded.ContentCopy, keyBg, fg, Modifier.weight(1f), onCopy)
-                EditPillColumn("Cut", Icons.Rounded.ContentCut, keyBg, fg, Modifier.weight(1f), onCut)
+                EditPillColumn("Copy", Icons.Rounded.ContentCopy, keyBg, keyFg, Modifier.weight(1f), onCopy)
+                EditPillColumn("Cut", Icons.Rounded.ContentCut, keyBg, keyFg, Modifier.weight(1f), onCut)
                 EditPillColumn("Paste", Icons.Rounded.ContentPaste, accent.copy(alpha = 0.24f), accent, Modifier.weight(1f), onPaste)
             }
         }

@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SentimentSatisfiedAlt
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import kotlin.math.roundToInt
 import androidx.compose.material3.Icon
@@ -76,7 +75,7 @@ fun KeyboardToolbar(
     modifier: Modifier = Modifier,
 ) {
     val bgColor = Color(theme.toolbarBackgroundColor)
-    val iconColor = Color(theme.keyTextColor)
+    val iconColor = Color(theme.contentColorOn(theme.toolbarBackgroundColor))
     val accent = Color(theme.accentColor)
     val showSuggestions = currentWord.isNotEmpty() && suggestions.isNotEmpty() && !forceToolbarVisible
 
@@ -178,7 +177,7 @@ fun KeyboardToolbar(
 private fun iconForSlot(slot: ToolbarSlot): ImageVector = when (slot) {
     ToolbarSlot.VOICE -> Icons.Rounded.AutoAwesome
     ToolbarSlot.EMOJI -> Icons.Rounded.SentimentSatisfiedAlt
-    ToolbarSlot.TOOLS -> Icons.Rounded.Translate
+    ToolbarSlot.TOOLS -> Icons.Rounded.OpenWith
     ToolbarSlot.CLIPBOARD -> Icons.Rounded.ContentPaste
     ToolbarSlot.SETTINGS -> Icons.Rounded.Settings
     ToolbarSlot.OVERFLOW -> Icons.Rounded.MoreHoriz
@@ -214,7 +213,7 @@ fun OverflowDrawerPanel(
     var subMenu by remember { mutableStateOf(OverflowSubMenu.NONE) }
     val bg = Color(theme.backgroundColor)
     val cardBg = Color(theme.modifierKeyColor)
-    val fg = Color(theme.keyTextColor)
+    val fg = Color(theme.contentColorOn(theme.backgroundColor))
     val accent = Color(theme.accentColor)
 
     Column(
