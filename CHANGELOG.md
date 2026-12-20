@@ -3,6 +3,35 @@
 All notable changes to **Lowkey** are documented in this file.
 GitHub Actions automatically extracts the matching `## [vX.Y.Z]` section from this file when publishing tagged releases and appends the built APK's SHA-256 checksum.
 
+## [v0.0.2-alpha] - 2026-12-20
+
+Alpha update focused on theme readability, navigation bar polish, vector key icons, and more reliable Enter / IME action handling.
+
+> **Alpha Notice:** This build is still signed with the standard Android debug keystore. Expect breaking changes before `0.1.0` / `1.0.0`, and note that future releases signed with a production keystore will require uninstalling alpha builds first.
+
+### Changed
+
+#### Themes & Automatic Contrast
+- **WCAG-aware contrast safety:** Added relative luminance, contrast ratio, and `contentColorOn` helpers to `KeyboardThemeSpec` and applied them across the keyboard surface, toolbar, overflow drawer, emoji panel, history panel, inline search bar, text edit panel, voice overlay panel, and bottom utility strip so labels and icons stay legible on every surface.
+- **Updated built-in theme lineup:** Replaced *Super Coin* and *High Contrast Yellow* with **Rosé Pine** and **Ayu Dark** (keeping 10 built-in themes), and removed the *High contrast keyboard* override toggle from Settings.
+- **Palette refinements:** Tuned *Luxury Black & Gold* secondary text (`#C5A85C` → `#7D6220`) and *Nord Frost* action key (`#5E81AC` → `#48668B`) for better legibility.
+- **Tests:** Added `builtInThemesMaintainReadableContrast` and updated built-in theme assertions in `ThemeAndLayoutSerializationTest`.
+
+#### Navigation Bar & Keyboard Icons
+- **System navigation bar integration:** Added `navigationBarsPadding()`, synced light/dark system navigation bar icon appearance with the active theme's background luminance (with `isNavigationBarContrastEnforced = false` on Android 10+), and removed the duplicate in-keyboard dismiss chevron.
+- **Vector key icons:** Replaced emoji/glyph labels on the Emoji, Search, Send, and Enter keys with Material vector icons, and updated the Tools toolbar icon to `OpenWith`.
+
+#### IME Action Handling
+- **More reliable Enter key behavior:** Respects `IME_FLAG_NO_ENTER_ACTION`, falls back to sending `KEYCODE_ENTER` when `performEditorAction` returns `false` or on single-line fields without an explicit action, and handles `IME_ACTION_PREVIOUS` (`"Prev"`).
+
+### CI & Release Automation
+- Added `CHANGELOG.md` and automated release notes extraction with appended APK SHA-256 checksums in `.github/workflows/release.yml`.
+
+### Requirements & Installation
+- **Android:** 8.0+ (`minSdk 26`, `targetSdk 36`)
+- **Architecture:** `arm64-v8a`
+- **Install:** Download `lowkey-v0.0.2-alpha-arm64-v8a.apk`, install it over `v0.0.1-alpha` (or fresh), then open **Lowkey → Home** if the keyboard is not already enabled.
+
 ## [v0.0.1-alpha] - 2026-12-20
 
 First alpha pre-release of **Lowkey** — a 100% local, zero-telemetry Android keyboard (IME) with on-device voice dictation, rich customization, and strict privacy isolation.
