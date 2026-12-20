@@ -14,21 +14,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
 
       - name: Run unit tests and build release APK
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleRelease --no-daemon
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon --stacktrace
 
       - name: Prepare release artifacts
         id: artifacts
@@ -49,18 +55,20 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           PRERELEASE_FLAG=""
           TITLE="Lowkey ${TAG}"
-          if [[ "${TAG}" == *"alpha"* ]]; then
-            PRERELEASE_FLAG="--prerelease"
-            VERSION_NUM="${TAG#v}"
-            VERSION_NUM="${VERSION_NUM%-alpha}"
-            TITLE="Alpha Release ${VERSION_NUM}"
-          elif [[ "${TAG}" == *"beta"* || "${TAG}" == *"rc"* ]]; then
+          if [[ "${TAG}" == *"alpha"* || "${TAG}" == *"beta"* || "${TAG}" == *"rc"* ]]; then
             PRERELEASE_FLAG="--prerelease"
           fi
 
-          gh release create "${TAG}" \
-            "${{ steps.artifacts.outputs.apk }}" \
-            "${{ steps.artifacts.outputs.sha }}" \
-            --title "${TITLE}" \
-            --generate-notes \
-            ${PRERELEASE_FLAG}
+          if gh release view "${TAG}" > /dev/null 2>&1; then
+            gh release upload "${TAG}" \
+              "${{ steps.artifacts.outputs.apk }}" \
+              "${{ steps.artifacts.outputs.sha }}" \
+              --clobber
+          else
+            gh release create "${TAG}" \
+              "${{ steps.artifacts.outputs.apk }}" \
+              "${{ steps.artifacts.outputs.sha }}" \
+              --title "${TITLE}" \
+              --generate-notes \
+              ${PRERELEASE_FLAG}
+          fi
