@@ -3,6 +3,8 @@ package io.github.aayushvaishnav.lowkey.ime.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -114,6 +116,12 @@ fun KeyboardRoot(
     }
 
     val bgColor = Color(theme.backgroundColor)
+    val rowCount = if (prefs.showNumberRow) 5 else 4
+    val baseRowH = 46f * (prefs.keyboardHeightPercent.coerceIn(75, 130) / 100f)
+    val toolbarH = if (prefs.showToolbar) 44f else 0f
+    // Keep all IME panels at the exact same height as Toolbar + KeyboardSurface so switching
+    // panels never snaps or resizes the Android IME window vertically.
+    val unifiedPanelHeightDp = (rowCount * baseRowH + (rowCount - 1) * 5f + 10f + toolbarH).dp
 
     Column(
         modifier = Modifier
@@ -121,73 +129,80 @@ fun KeyboardRoot(
             .background(bgColor)
             .navigationBarsPadding(),
     ) {
-        // Top Toolbar (visible on main keyboard)
-        if (prefs.showToolbar && effectivePanel == ActivePanel.KEYBOARD) {
-            KeyboardToolbar(
-                slots = prefs.toolbarSlots,
-                suggestions = if (prefs.predictiveText) uiState.suggestions else emptyList(),
-                currentWord = uiState.currentWord,
-                forceToolbarVisible = uiState.forceToolbarVisible,
-                canShowHistoryUi = canShowHistoryUi,
-                incognitoMode = prefs.incognitoMode,
-                theme = theme,
-                onSlotClick = onSlotClick,
-                onSuggestionClick = onSuggestionClick,
-                onToggleForceToolbar = onToggleForceToolbar,
-            )
-        }
-
-        // Animated Active Panel Container
+        // Animated Active Panel Container with real spring physics & steady window height
         AnimatedContent(
             targetState = effectivePanel,
             transitionSpec = {
                 when (prefs.fxConfig.panelTransition) {
                     PanelTransitionStyle.INSTANT -> EnterTransition.None togetherWith ExitTransition.None
-                    PanelTransitionStyle.CROSSFADE -> fadeIn(tween(150)) togetherWith fadeOut(tween(120))
+                    PanelTransitionStyle.CROSSFADE -> fadeIn(tween(150)) togetherWith fadeOut(tween(115))
                     PanelTransitionStyle.SPRING_SCALE ->
-                        (fadeIn(tween(160)) + scaleIn(initialScale = 0.94f, animationSpec = tween(160))) togetherWith
-                            (fadeOut(tween(120)) + scaleOut(targetScale = 0.96f, animationSpec = tween(120)))
+                        (fadeIn(tween(140)) + scaleIn(
+                            initialScale = 0.93f,
+                            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+                        )) togetherWith (fadeOut(tween(100)) + scaleOut(
+                            targetScale = 0.96f,
+                            animationSpec = tween(100),
+                        ))
                     PanelTransitionStyle.SLIDE_UP ->
-                        (slideInVertically(tween(170)) { it / 4 } + fadeIn(tween(140))) togetherWith
-                            fadeOut(tween(110))
+                        (slideInVertically(
+                            animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMedium),
+                        ) { it / 7 } + fadeIn(tween(140))) togetherWith
+                            (slideOutVertically(tween(110)) { it / 12 } + fadeOut(tween(100)))
                 }
             },
             label = "panel_transition",
         ) { panel ->
             when (panel) {
                 ActivePanel.KEYBOARD -> {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        KeyboardSurface(
-                            layout = languageLayout,
-                            symbolLayout = symbolLayout,
-                            theme = theme,
-                            fxConfig = prefs.fxConfig,
-                            shiftState = uiState.shiftState,
-                            layerMode = uiState.layerMode,
-                            keyboardMode = prefs.keyboardMode,
-                            showNumberRow = prefs.showNumberRow,
-                            showLongPressHints = prefs.showLongPressHints,
-                            showKeyBordersOverride = prefs.showKeyBorders,
-                            fontScale = prefs.fontScale,
-                            heightPercent = prefs.keyboardHeightPercent,
-                            transparencyPercent = prefs.transparencyPercent,
-                            localeLabel = prefs.activeLocaleLabel,
-                            imeActionLabel = uiState.imeActionLabel,
-                            longPressDelayMs = prefs.longPressDelayMs,
-                            multiFingerGesturesEnabled = prefs.gestureConfig.twoFingerEnabled || prefs.gestureConfig.threeFingerEnabled,
-                            spacebarCursorSwipeEnabled = prefs.spacebarCursorSwipe,
-                            backspaceSwipeWordDeleteEnabled = prefs.backspaceSwipeWordDelete,
-                            onKeyTap = onKeyTap,
-                            onLongPressChar = onLongPressChar,
-                            onBackspaceRepeat = onBackspaceRepeat,
-                            onBackspaceWordDelete = onBackspaceWordDelete,
-                            onSpacebarCursorMove = onSpacebarCursorMove,
-                            onMultiFingerGesture = onMultiFingerGesture,
-                            onModeSwitchRequest = onSelectMode,
-                        )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        if (prefs.showToolbar) {
+                            KeyboardToolbar(
+                                slots = prefs.toolbarSlots,
+                                suggestions = if (prefs.predictiveText) uiState.suggestions else emptyList(),
+                                currentWord = uiState.currentWord,
+                                forceToolbarVisible = uiState.forceToolbarVisible,
+                                canShowHistoryUi = canShowHistoryUi,
+                                incognitoMode = prefs.incognitoMode,
+                                theme = theme,
+                                onSlotClick = onSlotClick,
+                                onSuggestionClick = onSuggestionClick,
+                                onToggleForceToolbar = onToggleForceToolbar,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            KeyboardSurface(
+                                layout = languageLayout,
+                                symbolLayout = symbolLayout,
+                                theme = theme,
+                                fxConfig = prefs.fxConfig,
+                                shiftState = uiState.shiftState,
+                                layerMode = uiState.layerMode,
+                                keyboardMode = prefs.keyboardMode,
+                                showNumberRow = prefs.showNumberRow,
+                                showLongPressHints = prefs.showLongPressHints,
+                                showKeyBordersOverride = prefs.showKeyBorders,
+                                fontScale = prefs.fontScale,
+                                heightPercent = prefs.keyboardHeightPercent,
+                                transparencyPercent = prefs.transparencyPercent,
+                                localeLabel = prefs.activeLocaleLabel,
+                                imeActionLabel = uiState.imeActionLabel,
+                                longPressDelayMs = prefs.longPressDelayMs,
+                                multiFingerGesturesEnabled = prefs.gestureConfig.twoFingerEnabled || prefs.gestureConfig.threeFingerEnabled,
+                                spacebarCursorSwipeEnabled = prefs.spacebarCursorSwipe,
+                                backspaceSwipeWordDeleteEnabled = prefs.backspaceSwipeWordDelete,
+                                onKeyTap = onKeyTap,
+                                onLongPressChar = onLongPressChar,
+                                onBackspaceRepeat = onBackspaceRepeat,
+                                onBackspaceWordDelete = onBackspaceWordDelete,
+                                onSpacebarCursorMove = onSpacebarCursorMove,
+                                onMultiFingerGesture = onMultiFingerGesture,
+                                onModeSwitchRequest = onSelectMode,
+                            )
+                        }
                     }
                 }
 
@@ -218,6 +233,7 @@ fun KeyboardRoot(
                             onClearVoice()
                             onSelectPanel(ActivePanel.KEYBOARD)
                         },
+                        panelHeightDp = unifiedPanelHeightDp,
                     )
                 }
 
@@ -242,6 +258,7 @@ fun KeyboardRoot(
                         languageLayout = languageLayout,
                         symbolLayout = symbolLayout,
                         fxConfig = prefs.fxConfig,
+                        panelHeightDp = unifiedPanelHeightDp,
                     )
                 }
 
@@ -256,6 +273,7 @@ fun KeyboardRoot(
                         languageLayout = languageLayout,
                         symbolLayout = symbolLayout,
                         fxConfig = prefs.fxConfig,
+                        panelHeightDp = unifiedPanelHeightDp,
                     )
                 }
 
@@ -276,6 +294,7 @@ fun KeyboardRoot(
                         onUndo = onUndo,
                         onRedo = onRedo,
                         onBackspace = onBackspaceRepeat,
+                        panelHeightDp = unifiedPanelHeightDp,
                     )
                 }
 
@@ -299,6 +318,7 @@ fun KeyboardRoot(
                         onSelectPressEffect = onSelectPressEffect,
                         onToggleIncognito = onToggleIncognito,
                         onOpenSettings = onOpenSettings,
+                        panelHeightDp = unifiedPanelHeightDp,
                     )
                 }
             }

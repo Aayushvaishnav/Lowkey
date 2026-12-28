@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aayushvaishnav.lowkey.LowkeyApp
@@ -387,8 +388,20 @@ private fun ModelCatalogRow(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(model.displayName, color = LowkeyColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = model.displayName,
+                        color = LowkeyColors.TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
@@ -396,23 +409,27 @@ private fun ModelCatalogRow(
                                 if (model.mode == AsrMode.STREAMING) LowkeyColors.AccentGreen.copy(alpha = 0.2f)
                                 else LowkeyColors.AccentBlue.copy(alpha = 0.2f)
                             )
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
                     ) {
                         Text(
                             text = model.mode.label,
                             color = if (model.mode == AsrMode.STREAMING) LowkeyColors.AccentGreen else LowkeyColors.AccentBlue,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(3.dp))
                 Text(model.summary, color = LowkeyColors.TextSecondary, fontSize = 12.sp)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = String.format("%.1f MB · ~%d MB RAM · Speed %d/5 · Accuracy %d/5", model.downloadSizeMb, model.ramHintMb, model.speedRating, model.accuracyRating),
+                    text = String.format("%.1f MB · ~%d MB RAM · %d/5 spd · %d/5 acc", model.downloadSizeMb, model.ramHintMb, model.speedRating, model.accuracyRating),
                     color = LowkeyColors.TextSecondary.copy(alpha = 0.85f),
                     fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 

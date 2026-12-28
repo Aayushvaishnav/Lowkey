@@ -4,14 +4,14 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 enum class KeyPressEffect(val displayName: String, val description: String) {
-    NONE("None", "Clean instant key highlight without animations"),
-    SCALE_BOUNCE("Scale Bounce", "Elastic spring squeeze and rebound on each tap"),
-    RIPPLE_WAVE("Ripple Wave", "Expanding circular highlight radiating from the touch point"),
-    NEON_GLOW("Neon Edge Glow", "Luminous neon halo around the pressed keycap"),
-    PARTICLE_BURST("Particle Burst", "Crisp micro-sparks bursting outward on press"),
-    COLOR_CASCADE("Color Wave Cascade", "Chromatic shockwave rippling across neighboring keys"),
-    MATRIX_SPARK("Matrix Spark", "Vertical digital rain flashes rising from tapped keys"),
-    POPUP_BUBBLE("Pop-Up Magnifier", "Bouncy magnified character bubble above pressed keys"),
+    NONE("None", "Clean key highlight without effects"),
+    SCALE_BOUNCE("Scale Bounce", "Elastic spring squeeze and rebound"),
+    RIPPLE_WAVE("Ripple Wave", "Smooth circular ripple from each tap"),
+    NEON_GLOW("Neon Edge Glow", "Luminous halo around tapped keys"),
+    PARTICLE_BURST("Particle Burst", "Crisp micro-sparks bursting outward"),
+    COLOR_CASCADE("Color Wave Cascade", "Chromatic shockwave across keys"),
+    MATRIX_SPARK("Matrix Spark", "Digital rain flashes rising from keys"),
+    POPUP_BUBBLE("Pop-Up Magnifier", "Bouncy magnified character bubble"),
 }
 
 @Serializable

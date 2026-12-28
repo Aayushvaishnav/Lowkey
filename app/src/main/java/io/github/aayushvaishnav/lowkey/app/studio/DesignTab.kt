@@ -3,6 +3,8 @@ package io.github.aayushvaishnav.lowkey.app.studio
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,7 +59,7 @@ import io.github.aayushvaishnav.lowkey.core.layout.BuiltInLayouts
 import io.github.aayushvaishnav.lowkey.core.prefs.UserPreferences
 import io.github.aayushvaishnav.lowkey.core.theme.BuiltInThemes
 import io.github.aayushvaishnav.lowkey.core.theme.KeyboardThemeSpec
-import io.github.aayushvaishnav.lowkey.ime.ui.KeyboardSurface
+import io.github.aayushvaishnav.lowkey.ime.ui.MiniatureKeyboardCanvas
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -277,6 +279,11 @@ private fun ThemePreviewTile(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) LowkeyColors.AccentPurple else LowkeyColors.Divider,
+        animationSpec = tween(160),
+        label = "theme_tile_border",
+    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
@@ -288,38 +295,37 @@ private fun ThemePreviewTile(
                 .clip(RoundedCornerShape(12.dp))
                 .border(
                     width = if (isSelected) 2.dp else 1.dp,
-                    color = if (isSelected) LowkeyColors.AccentPurple else LowkeyColors.Divider,
+                    color = borderColor,
                     shape = RoundedCornerShape(12.dp),
                 ),
         ) {
-            KeyboardSurface(
+            MiniatureKeyboardCanvas(
                 layout = BuiltInLayouts.EN_SIMPLE,
                 theme = spec,
                 showNumberRow = true,
-                isMiniature = true,
             )
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             if (isSelected) {
                 Icon(
                     imageVector = Icons.Rounded.CheckCircle,
                     contentDescription = "Selected",
                     tint = LowkeyColors.AccentPurple,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(5.dp)
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black),
+                    modifier = Modifier.size(14.dp),
                 )
             }
+            Text(
+                text = spec.name,
+                color = if (isSelected) LowkeyColors.AccentLavender else LowkeyColors.TextPrimary,
+                fontSize = 13.sp,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = spec.name,
-            color = if (isSelected) LowkeyColors.AccentBlue else LowkeyColors.TextPrimary,
-            fontSize = 13.sp,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

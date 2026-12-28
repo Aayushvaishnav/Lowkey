@@ -1,5 +1,7 @@
 package io.github.aayushvaishnav.lowkey.app.studio
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aayushvaishnav.lowkey.LowkeyApp
@@ -103,14 +106,24 @@ fun FxTab(app: LowkeyApp) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { effect ->
                             val selected = fx.pressEffect == effect
+                            val cardBg by animateColorAsState(
+                                targetValue = if (selected) LowkeyColors.AccentPurple.copy(alpha = 0.25f) else LowkeyColors.PillBg,
+                                animationSpec = tween(150),
+                                label = "fx_card_bg",
+                            )
+                            val borderColor by animateColorAsState(
+                                targetValue = if (selected) LowkeyColors.AccentPurple else Color.Transparent,
+                                animationSpec = tween(150),
+                                label = "fx_card_border",
+                            )
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(if (selected) LowkeyColors.AccentPurple.copy(alpha = 0.25f) else LowkeyColors.PillBg)
+                                    .background(cardBg)
                                     .border(
                                         1.dp,
-                                        if (selected) LowkeyColors.AccentPurple else Color.Transparent,
+                                        borderColor,
                                         RoundedCornerShape(14.dp),
                                     )
                                     .clickable { updateFx { it.copy(pressEffect = effect) } }
@@ -118,12 +131,22 @@ fun FxTab(app: LowkeyApp) {
                             ) {
                                 Text(
                                     text = effect.displayName,
-                                    color = if (selected) LowkeyColors.AccentBlue else LowkeyColors.TextPrimary,
+                                    color = if (selected) LowkeyColors.AccentLavender else LowkeyColors.TextPrimary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Spacer(Modifier.height(2.dp))
-                                Text(effect.description, color = LowkeyColors.TextSecondary, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 2)
+                                Text(
+                                    text = effect.description,
+                                    color = LowkeyColors.TextSecondary,
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    minLines = 2,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }

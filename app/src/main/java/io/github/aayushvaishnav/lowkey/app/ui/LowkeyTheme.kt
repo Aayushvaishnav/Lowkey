@@ -36,6 +36,7 @@ object LowkeyColors {
     val PillBg = Color(0xFF2B282C)
     val AccentBlue = Color(0xFF7AA7FF)
     val AccentPurple = Color(0xFF8A63F2)
+    val AccentLavender = Color(0xFFB39DFF)
     val AccentGreen = Color(0xFF4CD964)
     val AccentOrange = Color(0xFFFFB347)
     val AccentRed = Color(0xFFFF6B6B)
@@ -105,7 +106,7 @@ fun OneUiDivider() {
 fun OneUiNavRow(
     title: String,
     subtitle: String? = null,
-    subtitleColor: Color = LowkeyColors.AccentBlue,
+    subtitleColor: Color = LowkeyColors.AccentLavender,
     trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -159,7 +160,7 @@ fun OneUiToggleRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = LowkeyColors.AccentBlue,
+                checkedTrackColor = LowkeyColors.AccentPurple,
                 uncheckedThumbColor = Color(0xFFBDBDBD),
                 uncheckedTrackColor = Color(0xFF3E3B3F),
             ),
@@ -186,15 +187,15 @@ fun OneUiSliderRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, color = LowkeyColors.TextPrimary, fontSize = 15.sp)
-            Text(valueLabel, color = LowkeyColors.AccentBlue, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(valueLabel, color = LowkeyColors.AccentLavender, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
         Slider(
             value = value,
             onValueChange = onValueChange,
             valueRange = valueRange,
             colors = SliderDefaults.colors(
-                thumbColor = LowkeyColors.AccentBlue,
-                activeTrackColor = LowkeyColors.AccentBlue,
+                thumbColor = LowkeyColors.AccentPurple,
+                activeTrackColor = LowkeyColors.AccentPurple,
                 inactiveTrackColor = LowkeyColors.Divider,
             ),
         )

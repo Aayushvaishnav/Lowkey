@@ -381,7 +381,8 @@ class LowkeyInputMethodService :
             isPasswordField = isPassword,
             shouldAutoShift = shouldAutoShift,
         )
-        if (!PrivacyGuard.canShowHistoryUi(app.deviceLockState.state.value)) {
+        // Always open on the main keyboard when starting a fresh input session or when locked
+        if (!restarting || editorChanged || !PrivacyGuard.canShowHistoryUi(app.deviceLockState.state.value)) {
             switchPanel(ActivePanel.KEYBOARD)
         }
         inputController.refreshWordState()
@@ -733,9 +734,9 @@ class LowkeyInputMethodService :
     }
 
     private fun shouldAutoCapitalize(info: EditorInfo?): Boolean {
-        if (info == null) return false
+        if (info == null || info.inputType == InputType.TYPE_NULL) return false
         val ic = currentInputConnection ?: return false
-        val capsMode = ic.getCursorCapsMode(info.inputType)
+        val capsMode = runCatching { ic.getCursorCapsMode(info.inputType) }.getOrDefault(0)
         return capsMode != 0
     }
 

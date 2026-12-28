@@ -1,5 +1,7 @@
 package io.github.aayushvaishnav.lowkey.ime.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aayushvaishnav.lowkey.core.theme.KeyboardThemeSpec
@@ -60,21 +63,35 @@ fun TextEditPanel(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onBackspace: () -> Unit,
+    panelHeightDp: Dp = 280.dp,
 ) {
     var selectMode by remember { mutableStateOf(false) }
 
     val bg = Color(theme.backgroundColor)
     val keyBg = Color(theme.keyBackgroundColor)
     val modBg = Color(theme.modifierKeyColor)
+    val actionBg = Color(theme.actionKeyColor)
     val fg = Color(theme.contentColorOn(theme.backgroundColor))
     val keyFg = Color(theme.contentColorOn(theme.keyBackgroundColor))
     val modFg = Color(theme.contentColorOn(theme.modifierKeyColor))
+    val actionFg = Color(theme.contentColorOn(theme.actionKeyColor))
     val accent = Color(theme.accentColor)
+
+    val selectBg by animateColorAsState(
+        targetValue = if (selectMode) actionBg else modBg,
+        animationSpec = tween(140),
+        label = "select_bg",
+    )
+    val selectFg by animateColorAsState(
+        targetValue = if (selectMode) actionFg else modFg,
+        animationSpec = tween(140),
+        label = "select_fg",
+    )
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(248.dp)
+            .height(panelHeightDp)
             .background(bg)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -125,8 +142,8 @@ fun TextEditPanel(
                     }
                     EditKey(
                         label = if (selectMode) "Selecting" else "Select",
-                        bg = if (selectMode) accent.copy(alpha = 0.28f) else modBg,
-                        fg = if (selectMode) accent else modFg,
+                        bg = selectBg,
+                        fg = selectFg,
                         modifier = Modifier.weight(1f),
                         onClick = { selectMode = !selectMode },
                     )
@@ -135,7 +152,7 @@ fun TextEditPanel(
                     }
                 }
                 Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EditIconKey(Icons.Rounded.SelectAll, "Select All", modBg, modFg, Modifier.weight(1f), onSelectAll)
+                    EditKey("Select All", modBg, modFg, Modifier.weight(1f), onSelectAll)
                     EditIconKey(Icons.Rounded.KeyboardArrowDown, "Down", keyBg, keyFg, Modifier.weight(1f), onMoveDown)
                     EditIconKey(Icons.AutoMirrored.Rounded.Backspace, "Backspace", modBg, modFg, Modifier.weight(1f), onBackspace)
                 }
@@ -148,7 +165,7 @@ fun TextEditPanel(
             ) {
                 EditPillColumn("Copy", Icons.Rounded.ContentCopy, keyBg, keyFg, Modifier.weight(1f), onCopy)
                 EditPillColumn("Cut", Icons.Rounded.ContentCut, keyBg, keyFg, Modifier.weight(1f), onCut)
-                EditPillColumn("Paste", Icons.Rounded.ContentPaste, accent.copy(alpha = 0.24f), accent, Modifier.weight(1f), onPaste)
+                EditPillColumn("Paste", Icons.Rounded.ContentPaste, actionBg, actionFg, Modifier.weight(1f), onPaste)
             }
         }
     }

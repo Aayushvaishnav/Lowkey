@@ -1,5 +1,19 @@
 package io.github.aayushvaishnav.lowkey.ime.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aayushvaishnav.lowkey.core.animation.KeyFxConfig
@@ -84,6 +99,7 @@ fun EmojiPanel(
     languageLayout: KeyboardLayoutSpec = BuiltInLayouts.EN_SIMPLE,
     symbolLayout: KeyboardLayoutSpec = BuiltInLayouts.SYM_SIMPLE,
     fxConfig: KeyFxConfig = KeyFxConfig(),
+    panelHeightDp: Dp = 280.dp,
 ) {
     var modeTab by remember { mutableStateOf(EmojiModeTab.EMOJI) }
     var selectedCategory by remember { mutableStateOf("smileys") }
@@ -111,13 +127,14 @@ fun EmojiPanel(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(bg),
+            .background(bg)
+            .animateContentSize(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (searchOpen && modeTab == EmojiModeTab.EMOJI) 156.dp else 276.dp)
+                    .height(if (searchOpen && modeTab == EmojiModeTab.EMOJI) 156.dp else panelHeightDp)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
             ) {
             // Top Mode Bar (Samsung layout)
@@ -138,11 +155,16 @@ fun EmojiPanel(
 
                 EmojiModeTab.entries.forEach { tab ->
                     val active = tab == modeTab
+                    val tabBg by animateColorAsState(
+                        targetValue = if (active) accent.copy(alpha = 0.24f) else Color.Transparent,
+                        animationSpec = tween(140),
+                        label = "emoji_mode_bg",
+                    )
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (active) accent.copy(alpha = 0.24f) else Color.Transparent)
+                            .background(tabBg)
                             .clickable {
                                 modeTab = tab
                                 skinTonePopupEntry = null
@@ -240,7 +262,17 @@ fun EmojiPanel(
 
             Spacer(Modifier.height(6.dp))
 
-            when (modeTab) {
+            AnimatedContent(
+                targetState = modeTab,
+                transitionSpec = {
+                    val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                    (slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium)) { dir * it / 6 } + fadeIn(tween(130))) togetherWith
+                        (slideOutHorizontally(tween(100)) { -dir * it / 10 } + fadeOut(tween(90)))
+                },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                label = "emoji_mode_content",
+            ) { currentMode ->
+            when (currentMode) {
                 EmojiModeTab.EMOJI -> {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(8),
@@ -276,7 +308,7 @@ fun EmojiPanel(
                 }
 
                 EmojiModeTab.FAVORITES, EmojiModeTab.QUICK -> {
-                    val list = if (modeTab == EmojiModeTab.FAVORITES) {
+                    val list = if (currentMode == EmojiModeTab.FAVORITES) {
                         (recentEmojis + OfflineEmoticonCatalog.QUICK_FAVORITES).distinct()
                     } else {
                         OfflineEmoticonCatalog.QUICK_FAVORITES
@@ -364,6 +396,7 @@ fun EmojiPanel(
                 }
             }
             }
+            }
 
             if (searchOpen && modeTab == EmojiModeTab.EMOJI) {
                 InlineSearchKeyboard(
@@ -378,29 +411,43 @@ fun EmojiPanel(
             }
         }
 
-        // Skin-tone long-press popup
-        skinTonePopupEntry?.let { entry ->
-            Row(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(cardBg)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                EmojiSkinTones.variantsFor(entry.char).forEach { variant ->
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(theme.keyBackgroundColor))
-                            .clickable {
-                                onInsertEmoji(variant)
-                                skinTonePopupEntry = null
-                            },
-                    ) {
-                        Text(variant, fontSize = 24.sp)
+        // Skin-tone long-press popup with spring reveal
+        var lastSkinToneEntry by remember { mutableStateOf<EmojiEntry?>(null) }
+        if (skinTonePopupEntry != null) {
+            lastSkinToneEntry = skinTonePopupEntry
+        }
+        AnimatedVisibility(
+            visible = skinTonePopupEntry != null,
+            enter = fadeIn(tween(100)) + scaleIn(
+                initialScale = 0.86f,
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessHigh),
+            ),
+            exit = fadeOut(tween(90)) + scaleOut(targetScale = 0.92f, animationSpec = tween(90)),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            val entry = skinTonePopupEntry ?: lastSkinToneEntry
+            if (entry != null) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(cardBg)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    EmojiSkinTones.variantsFor(entry.char).forEach { variant ->
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(theme.keyBackgroundColor))
+                                .clickable {
+                                    onInsertEmoji(variant)
+                                    skinTonePopupEntry = null
+                                },
+                        ) {
+                            Text(variant, fontSize = 24.sp)
+                        }
                     }
                 }
             }

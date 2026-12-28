@@ -1,6 +1,18 @@
 package io.github.aayushvaishnav.lowkey.ime.ui
 
 import android.graphics.BitmapFactory
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntOffsetAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -55,8 +67,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -161,6 +175,25 @@ fun KeyboardSurface(
 
     // Floating drag offset for FLOATING mode
     var floatingOffsetX by remember { mutableFloatStateOf(0f) }
+
+    // Subtle GPU-layer spring micro-transition on layer switch (LETTERS <-> SYMBOLS_1 <-> SYMBOLS_2)
+    val layerAnimAlpha = remember { Animatable(1f) }
+    val layerAnimScale = remember { Animatable(1f) }
+    var previousLayer by remember { mutableStateOf(layerMode) }
+    LaunchedEffect(layerMode) {
+        if (layerMode != previousLayer) {
+            previousLayer = layerMode
+            layerAnimAlpha.snapTo(0.72f)
+            layerAnimScale.snapTo(0.975f)
+            launch { layerAnimAlpha.animateTo(1f, tween(115)) }
+            launch {
+                layerAnimScale.animateTo(
+                    1f,
+                    spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessHigh),
+                )
+            }
+        }
+    }
 
     // Drive 120Hz FX animation frames only while effects are alive (keyed on boolean, never frameTickMs)
     LaunchedEffect(fxEngine.hasActiveEffectsState.value) {
@@ -481,6 +514,11 @@ fun KeyboardSurface(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = layerAnimAlpha.value
+                            scaleX = layerAnimScale.value
+                            scaleY = layerAnimScale.value
+                        }
                         .padding(
                             horizontal = if (isMiniature) 3.dp else 4.dp,
                             vertical = if (isMiniature) 3.dp else 5.dp,
@@ -511,7 +549,6 @@ fun KeyboardSurface(
                                     Spacer(modifier = Modifier.width(36.dp))
                                 }
 
-                                val isPressed = pressedKeyIds.values.contains(keySpec.id)
                                 val displayLabel = resolveKeyDisplayLabel(
                                     keySpec = keySpec,
                                     shiftState = shiftState,
@@ -519,13 +556,16 @@ fun KeyboardSurface(
                                     imeActionLabel = imeActionLabel,
                                 )
 
+                                val showHint = showLongPressHints &&
+                                    !isMiniature &&
+                                    !keySpec.id.startsWith("num_")
+                                val hintChar = if (showHint) keySpec.longPressChars.firstOrNull() else null
+
                                 KeyCap(
                                     keySpec = keySpec,
                                     label = displayLabel,
-                                    hint = if (showLongPressHints && !isMiniature) {
-                                        keySpec.longPressChars.firstOrNull()
-                                    } else null,
-                                    isPressed = isPressed,
+                                    hint = hintChar,
+                                    isPressed = pressedKeyIds.containsValue(keySpec.id),
                                     isShiftCaps = keySpec.action == KeyActionType.SHIFT && shiftState == ShiftState.CAPS_LOCK,
                                     isShiftActive = keySpec.action == KeyActionType.SHIFT && shiftState != ShiftState.OFF,
                                     theme = theme,
@@ -542,10 +582,13 @@ fun KeyboardSurface(
                                                 val rootPos = coords.positionInRoot()
                                                 val relX = rootPos.x - surfaceRootOffset.x
                                                 val relY = rootPos.y - surfaceRootOffset.y
-                                                keyRects[keySpec.id] = Rect(
+                                                val nextRect = Rect(
                                                     offset = Offset(relX, relY),
                                                     size = Size(coords.size.width.toFloat(), coords.size.height.toFloat()),
                                                 )
+                                                if (keyRects[keySpec.id] != nextRect) {
+                                                    keyRects[keySpec.id] = nextRect
+                                                }
                                             }
                                         },
                                 )
@@ -559,119 +602,76 @@ fun KeyboardSurface(
                 }
 
                 // 120Hz Hardware-Accelerated Canvas FX & Gesture Trail Overlay
+                // Isolated in its own composable reading frameTickMs ONLY inside the draw lambda
+                // so active animations never recompose KeyCaps.
                 if (!isMiniature) {
-                    val tick = fxEngine.frameTickMs.longValue
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        val now = if (tick > 0L) tick else KeyFxEngine.monotonicMillis()
-                        val glowStrokePx = fxConfig.glowRadiusDp.coerceIn(4f, 28f)
+                    KeyboardFxCanvas(
+                        fxEngine = fxEngine,
+                        fxConfig = fxConfig,
+                        theme = theme,
+                        modifier = Modifier.matchParentSize(),
+                    )
 
-                        // Ripples & Color Wave Cascades
-                        for (r in fxEngine.ripples) {
-                            val t = ((now - r.startMs).toFloat() / r.durationMs).coerceIn(0f, 1f)
-                            val radius = r.maxRadiusPx * t
-                            val alpha = (1f - t) * fxConfig.effectIntensity.coerceIn(0.2f, 1f) * 0.55f
-                            val color = Color(r.colorArgb).copy(alpha = alpha)
-                            if (r.isCascade) {
-                                drawCircle(
-                                    color = color,
-                                    radius = radius,
-                                    center = Offset(r.x, r.y),
-                                    style = Stroke(width = (18f * (1f - t)).coerceAtLeast(3f)),
-                                )
-                            } else {
-                                drawCircle(color = color, radius = radius, center = Offset(r.x, r.y))
-                            }
-                        }
-
-                        // Neon Edge Glows
-                        for (g in fxEngine.glows) {
-                            val t = ((now - g.startMs).toFloat() / g.durationMs).coerceIn(0f, 1f)
-                            val alpha = (1f - t) * fxConfig.effectIntensity.coerceIn(0.2f, 1f) * 0.85f
-                            val color = Color(g.colorArgb).copy(alpha = alpha)
-                            val rad = theme.keyCornerRadiusDp.dp.toPx()
-                            drawRoundRect(
-                                color = color,
-                                topLeft = Offset(g.cx - g.width / 2f, g.cy - g.height / 2f),
-                                size = Size(g.width, g.height),
-                                cornerRadius = CornerRadius(rad, rad),
-                                style = Stroke(width = (glowStrokePx * 0.35f * (1f - t * 0.4f)).coerceAtLeast(2f)),
-                            )
-                        }
-
-                        // Particle Bursts & Matrix Sparks
-                        for (p in fxEngine.particles) {
-                            val elapsedSec = ((now - p.startMs).toFloat() / 1000f).coerceAtLeast(0f)
-                            val t = ((now - p.startMs).toFloat() / p.lifetimeMs).coerceIn(0f, 1f)
-                            val px = p.x + p.vx * elapsedSec
-                            val py = p.y + p.vy * elapsedSec
-                            val alpha = (1f - t) * fxConfig.effectIntensity.coerceIn(0.2f, 1f)
-                            val color = Color(p.colorArgb).copy(alpha = alpha)
-                            if (p.isMatrixStreak) {
-                                drawLine(
-                                    color = color,
-                                    start = Offset(px, py),
-                                    end = Offset(px, py + p.sizePx * 4f),
-                                    strokeWidth = p.sizePx * 0.7f,
-                                    cap = StrokeCap.Round,
-                                )
-                            } else {
-                                drawCircle(
-                                    color = color,
-                                    radius = p.sizePx * (1f - t * 0.5f),
-                                    center = Offset(px, py),
-                                )
-                            }
-                        }
-
-                        // Multi-Finger Gesture Trails
-                        if (fxEngine.trailPoints.size >= 2 && fxConfig.gestureTrail != GestureTrailStyle.NONE) {
-                            val grouped = fxEngine.trailPoints.groupBy { it.pointerId }
-                            for ((_, pts) in grouped) {
-                                if (pts.size < 2) continue
-                                for (i in 1 until pts.size) {
-                                    val a = pts[i - 1]
-                                    val b = pts[i]
-                                    val age = ((now - b.timestampMs).toFloat() / 380f).coerceIn(0f, 1f)
-                                    val widthPx = when (fxConfig.gestureTrail) {
-                                        GestureTrailStyle.INK_STROKE -> (14f * (1f - age)).coerceAtLeast(2f)
-                                        GestureTrailStyle.NEON_RIBBON, GestureTrailStyle.RAINBOW_GLOW -> (11f * (1f - age)).coerceAtLeast(2f)
-                                        else -> (6f * (1f - age)).coerceAtLeast(1.5f)
-                                    }
-                                    drawLine(
-                                        color = Color(b.colorArgb).copy(alpha = (1f - age) * 0.85f),
-                                        start = Offset(a.x, a.y),
-                                        end = Offset(b.x, b.y),
-                                        strokeWidth = widthPx,
-                                        cap = StrokeCap.Round,
-                                    )
-                                }
-                            }
-                        }
+                    // Key preview popup bubble with smooth spring pop & glide
+                    val popupData = if (fxConfig.showKeyPopup && longPressOptions == null) {
+                        activePopupKey?.takeIf { it.first.action == KeyActionType.CHARACTER }
+                    } else null
+                    var lastPopupData by remember { mutableStateOf<Pair<KeySpec, Rect>?>(null) }
+                    if (popupData != null) {
+                        lastPopupData = popupData
                     }
-
-                    // Key preview popup bubble
-                    if (fxConfig.showKeyPopup && activePopupKey != null && longPressOptions == null) {
-                        val (keySpec, rect) = activePopupKey!!
-                        if (keySpec.action == KeyActionType.CHARACTER) {
+                    val popupVisible = popupData != null
+                    val popupScale by animateFloatAsState(
+                        targetValue = when {
+                            !popupVisible -> 0.72f
+                            fxConfig.pressEffect == KeyPressEffect.POPUP_BUBBLE -> 1.18f
+                            else -> 1.0f
+                        },
+                        animationSpec = spring(
+                            dampingRatio = if (fxConfig.pressEffect == KeyPressEffect.POPUP_BUBBLE) 0.56f else 0.72f,
+                            stiffness = Spring.StiffnessHigh,
+                        ),
+                        label = "popup_scale",
+                    )
+                    val popupAlpha by animateFloatAsState(
+                        targetValue = if (popupVisible) 1f else 0f,
+                        animationSpec = tween(durationMillis = if (popupVisible) 45 else 90),
+                        label = "popup_alpha",
+                    )
+                    lastPopupData?.let { (keySpec, rect) ->
+                        if (popupAlpha > 0.02f) {
                             val label = resolveKeyDisplayLabel(keySpec, shiftState, localeLabel, imeActionLabel)
-                            val scaleBoost = if (fxConfig.pressEffect == KeyPressEffect.POPUP_BUBBLE) 1.18f else 1.0f
+                            val targetOffset = with(density) {
+                                IntOffset(
+                                    x = (rect.center.x - 26.dp.toPx()).roundToInt().coerceAtLeast(4),
+                                    y = (rect.top - 58.dp.toPx()).roundToInt().coerceAtLeast(2),
+                                )
+                            }
+                            val animatedOffset by animateIntOffsetAsState(
+                                targetValue = targetOffset,
+                                animationSpec = spring(
+                                    dampingRatio = 0.85f,
+                                    stiffness = Spring.StiffnessHigh,
+                                ),
+                                label = "popup_offset",
+                            )
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .zIndex(20f)
-                                    .offset {
-                                        IntOffset(
-                                            x = (rect.center.x - 26.dp.toPx()).roundToInt().coerceAtLeast(4),
-                                            y = (rect.top - 58.dp.toPx()).roundToInt().coerceAtLeast(2),
-                                        )
+                                    .offset { animatedOffset }
+                                    .graphicsLayer {
+                                        scaleX = popupScale
+                                        scaleY = popupScale
+                                        alpha = popupAlpha
+                                        translationY = (1f - popupAlpha) * 14f
                                     }
                                     .width(52.dp)
                                     .height(54.dp)
-                                    .scale(scaleBoost)
-                                    .shadow(8.dp, RoundedCornerShape(12.dp))
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .shadow(8.dp, RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .background(Color(theme.keyPressedColor))
-                                    .border(1.dp, Color(theme.accentColor).copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
+                                    .border(1.dp, Color(theme.accentColor).copy(alpha = 0.7f), RoundedCornerShape(14.dp)),
                             ) {
                                 Text(
                                     text = label,
@@ -684,44 +684,66 @@ fun KeyboardSurface(
                         }
                     }
 
-                    // Long-press secondary characters popup overlay
-                    longPressOptions?.let { (keySpec, rect) ->
-                        Row(
-                            modifier = Modifier
-                                .zIndex(30f)
-                                .offset {
+                    // Long-press secondary characters popup overlay with smooth spring reveal
+                    var lastLongPress by remember { mutableStateOf<Pair<KeySpec, Rect>?>(null) }
+                    if (longPressOptions != null) {
+                        lastLongPress = longPressOptions
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = longPressOptions != null,
+                        enter = fadeIn(tween(90)) + scaleIn(
+                            initialScale = 0.86f,
+                            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessHigh),
+                        ),
+                        exit = fadeOut(tween(80)) + scaleOut(targetScale = 0.92f, animationSpec = tween(80)),
+                        modifier = Modifier
+                            .zIndex(30f)
+                            .offset {
+                                val data = longPressOptions ?: lastLongPress
+                                if (data == null) {
+                                    IntOffset.Zero
+                                } else {
+                                    val (keySpec, rect) = data
                                     val popupW = (keySpec.longPressChars.size * 40 + 16).dp.toPx()
                                     IntOffset(
                                         x = (rect.center.x - popupW / 2f).roundToInt().coerceAtLeast(6),
                                         y = (rect.top - 52.dp.toPx()).roundToInt().coerceAtLeast(2),
                                     )
                                 }
-                                .shadow(10.dp, RoundedCornerShape(12.dp))
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(theme.modifierKeyColor))
-                                .border(1.dp, Color(theme.accentColor), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            keySpec.longPressChars.forEach { alt ->
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .width(36.dp)
-                                        .height(40.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(theme.keyBackgroundColor))
-                                        .clickable {
-                                            onLongPressChar(alt)
-                                            longPressOptions = null
-                                        },
-                                ) {
-                                    Text(
-                                        text = alt,
-                                        color = Color(theme.contentColorOn(theme.keyBackgroundColor)),
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    )
+                            },
+                    ) {
+                        val data = longPressOptions ?: lastLongPress
+                        if (data != null) {
+                            val (keySpec, _) = data
+                            Row(
+                                modifier = Modifier
+                                    .shadow(10.dp, RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(theme.modifierKeyColor))
+                                    .border(1.dp, Color(theme.accentColor), RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                keySpec.longPressChars.forEach { alt ->
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .width(36.dp)
+                                            .height(40.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(Color(theme.keyBackgroundColor))
+                                            .clickable {
+                                                onLongPressChar(alt)
+                                                longPressOptions = null
+                                            },
+                                    ) {
+                                        Text(
+                                            text = alt,
+                                            color = Color(theme.contentColorOn(theme.keyBackgroundColor)),
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -807,7 +829,12 @@ private fun KeyCap(
         keySpec.isModifier -> theme.modifierKeyColor
         else -> theme.keyBackgroundColor
     }
-    val baseBg = Color(baseBgArgb).copy(alpha = theme.keyOpacity.coerceIn(0.15f, 1f))
+    val targetBg = Color(baseBgArgb).copy(alpha = theme.keyOpacity.coerceIn(0.15f, 1f))
+    val baseBg by animateColorAsState(
+        targetValue = targetBg,
+        animationSpec = tween(durationMillis = if (isPressed) 30 else 85),
+        label = "key_bg",
+    )
 
     val textColor = when {
         keySpec.action == KeyActionType.SHIFT && isShiftActive ->
@@ -823,11 +850,19 @@ private fun KeyCap(
     val borderColor = theme.keyBorderColor?.let { Color(it) }
         ?: Color(theme.contentColorOn(baseBgArgb)).copy(alpha = 0.22f)
 
-    val scale = if (isPressed && fxConfig.pressEffect == KeyPressEffect.SCALE_BOUNCE && !isMiniature) {
-        0.90f
-    } else {
-        1.0f
+    val targetScale = when {
+        isMiniature || !isPressed || fxConfig.pressEffect == KeyPressEffect.NONE -> 1.0f
+        fxConfig.pressEffect == KeyPressEffect.SCALE_BOUNCE -> 0.88f
+        else -> 0.95f
     }
+    val animatedScale by animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = spring(
+            dampingRatio = if (fxConfig.pressEffect == KeyPressEffect.SCALE_BOUNCE) 0.52f else 0.72f,
+            stiffness = Spring.StiffnessHigh,
+        ),
+        label = "key_scale",
+    )
 
     val fontSizeSp = when {
         isMiniature -> if (label.length > 2) 6f else 8f
@@ -836,9 +871,16 @@ private fun KeyCap(
         else -> 21f * fontScale
     }
 
+    // Tuck long-press hints cleanly inside curved corners on pill/round key themes
+    val hintEndPadding = (theme.keyCornerRadiusDp * 0.28f).coerceIn(4f, 9.5f).dp
+    val hintTopPadding = (theme.keyCornerRadiusDp * 0.14f).coerceIn(2f, 5.5f).dp
+
     Box(
         modifier = modifier
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = animatedScale
+                scaleY = animatedScale
+            }
             .then(if (theme.keyShadowEnabled && !isMiniature) Modifier.shadow(2.dp, shape) else Modifier)
             .clip(shape)
             .background(baseBg)
@@ -848,11 +890,12 @@ private fun KeyCap(
             Text(
                 text = hint,
                 color = Color(theme.contentColorOn(baseBgArgb, theme.secondaryTextColor, minContrast = 3.5)),
-                fontSize = (9.5f * fontScale).sp,
+                fontSize = (9f * fontScale).sp,
+                lineHeight = (10f * fontScale).sp,
                 maxLines = 1,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 2.dp, end = 4.dp),
+                    .padding(top = hintTopPadding, end = hintEndPadding),
             )
         }
 
@@ -908,6 +951,248 @@ private fun KeyCap(
                     overflow = TextOverflow.Clip,
                     modifier = Modifier.align(Alignment.Center),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyboardFxCanvas(
+    fxEngine: KeyFxEngine,
+    fxConfig: KeyFxConfig,
+    theme: KeyboardThemeSpec,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        // Reading frameTickMs inside the draw scope ensures 120Hz FX redraws ONLY
+        // this Canvas without triggering recomposition/layout on the KeyCap grid.
+        val tick = fxEngine.frameTickMs.longValue
+        val now = if (tick > 0L) tick else KeyFxEngine.monotonicMillis()
+        val glowStrokePx = fxConfig.glowRadiusDp.coerceIn(4f, 28f)
+        val intensity = fxConfig.effectIntensity.coerceIn(0.2f, 1f)
+
+        // Ripples & Color Wave Cascades (cubic ease-out expansion + quadratic fade)
+        for (r in fxEngine.ripples) {
+            val t = ((now - r.startMs).toFloat() / r.durationMs).coerceIn(0f, 1f)
+            val inv = 1f - t
+            val eased = 1f - inv * inv * inv
+            val radius = r.maxRadiusPx * eased
+            val alpha = inv * inv * intensity * 0.58f
+            val color = Color(r.colorArgb).copy(alpha = alpha)
+            if (r.isCascade) {
+                drawCircle(
+                    color = color,
+                    radius = radius,
+                    center = Offset(r.x, r.y),
+                    style = Stroke(width = (20f * inv).coerceAtLeast(2.5f)),
+                )
+            } else {
+                drawCircle(color = color, radius = radius, center = Offset(r.x, r.y))
+            }
+        }
+
+        // Neon Edge Glows (soft outer halo + crisp inner edge)
+        for (g in fxEngine.glows) {
+            val t = ((now - g.startMs).toFloat() / g.durationMs).coerceIn(0f, 1f)
+            val inv = 1f - t
+            val alpha = inv * inv * intensity
+            val rad = theme.keyCornerRadiusDp.dp.toPx()
+            val topLeft = Offset(g.cx - g.width / 2f, g.cy - g.height / 2f)
+            val sz = Size(g.width, g.height)
+            drawRoundRect(
+                color = Color(g.colorArgb).copy(alpha = alpha * 0.32f),
+                topLeft = topLeft,
+                size = sz,
+                cornerRadius = CornerRadius(rad, rad),
+                style = Stroke(width = (glowStrokePx * 0.7f * (0.6f + 0.4f * inv)).coerceAtLeast(4f)),
+            )
+            drawRoundRect(
+                color = Color(g.colorArgb).copy(alpha = alpha * 0.9f),
+                topLeft = topLeft,
+                size = sz,
+                cornerRadius = CornerRadius(rad, rad),
+                style = Stroke(width = (glowStrokePx * 0.24f * (0.6f + 0.4f * inv)).coerceAtLeast(2f)),
+            )
+        }
+
+        // Particle Bursts & Matrix Sparks (with drag deceleration & soft halo)
+        for (p in fxEngine.particles) {
+            val elapsedSec = ((now - p.startMs).toFloat() / 1000f).coerceAtLeast(0f)
+            val t = ((now - p.startMs).toFloat() / p.lifetimeMs).coerceIn(0f, 1f)
+            val inv = 1f - t
+            val drag = 1f - 0.35f * t
+            val px = p.x + p.vx * elapsedSec * drag
+            val py = p.y + p.vy * elapsedSec * drag
+            val alpha = inv * inv * intensity
+            val color = Color(p.colorArgb).copy(alpha = alpha)
+            if (p.isMatrixStreak) {
+                drawLine(
+                    color = color,
+                    start = Offset(px, py),
+                    end = Offset(px, py + p.sizePx * (4.2f * inv + 1f)),
+                    strokeWidth = p.sizePx * 0.75f,
+                    cap = StrokeCap.Round,
+                )
+            } else {
+                val r = p.sizePx * (0.45f + 0.55f * inv)
+                drawCircle(
+                    color = Color(p.colorArgb).copy(alpha = alpha * 0.28f),
+                    radius = r * 1.9f,
+                    center = Offset(px, py),
+                )
+                drawCircle(
+                    color = color,
+                    radius = r,
+                    center = Offset(px, py),
+                )
+            }
+        }
+
+        // Multi-Finger Gesture Trails (smooth quadratic Bezier paths + soft outer ribbon glow)
+        if (fxEngine.trailPoints.size >= 2 && fxConfig.gestureTrail != GestureTrailStyle.NONE) {
+            val grouped = fxEngine.trailPoints.groupBy { it.pointerId }
+            for ((_, pts) in grouped) {
+                if (pts.size < 2) continue
+                val baseWidth = when (fxConfig.gestureTrail) {
+                    GestureTrailStyle.INK_STROKE -> 13f
+                    GestureTrailStyle.NEON_RIBBON, GestureTrailStyle.RAINBOW_GLOW -> 10f
+                    else -> 5.5f
+                }
+                for (i in 1 until pts.size) {
+                    val prev = pts[i - 1]
+                    val curr = pts[i]
+                    val age = ((now - curr.timestampMs).toFloat() / 380f).coerceIn(0f, 1f)
+                    val inv = 1f - age
+                    val widthPx = (baseWidth * inv).coerceAtLeast(1.5f)
+                    val segPath = Path().apply {
+                        if (i >= 2) {
+                            val p0 = pts[i - 2]
+                            val mid1 = Offset((p0.x + prev.x) * 0.5f, (p0.y + prev.y) * 0.5f)
+                            val mid2 = Offset((prev.x + curr.x) * 0.5f, (prev.y + curr.y) * 0.5f)
+                            moveTo(mid1.x, mid1.y)
+                            quadraticTo(prev.x, prev.y, mid2.x, mid2.y)
+                        } else {
+                            moveTo(prev.x, prev.y)
+                            lineTo(curr.x, curr.y)
+                        }
+                    }
+                    if (fxConfig.gestureTrail == GestureTrailStyle.NEON_RIBBON || fxConfig.gestureTrail == GestureTrailStyle.RAINBOW_GLOW) {
+                        drawPath(
+                            path = segPath,
+                            color = Color(curr.colorArgb).copy(alpha = inv * 0.28f),
+                            style = Stroke(width = widthPx * 2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                        )
+                    }
+                    drawPath(
+                        path = segPath,
+                        color = Color(curr.colorArgb).copy(alpha = inv * 0.88f),
+                        style = Stroke(width = widthPx, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Lightweight single-Canvas miniature keyboard preview for Studio Design & Make grids.
+ * Replaces ~45 live Compose KeyCaps per card with 1 GPU draw pass so scrolling stays locked at 120Hz.
+ */
+@Composable
+fun MiniatureKeyboardCanvas(
+    layout: KeyboardLayoutSpec,
+    theme: KeyboardThemeSpec,
+    showNumberRow: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val rows = remember(layout, showNumberRow) {
+        if (showNumberRow && layout.category == io.github.aayushvaishnav.lowkey.core.layout.LayoutCategory.LANGUAGE) {
+            listOf(BuiltInLayouts.NUMBER_ROW) + layout.rows
+        } else {
+            layout.rows
+        }
+    }
+    val bgStart = Color(theme.backgroundColor)
+    val bgEnd = theme.backgroundGradientEnd?.let { Color(it) } ?: bgStart
+    val keyBg = Color(theme.keyBackgroundColor).copy(alpha = theme.keyOpacity.coerceIn(0.25f, 1f))
+    val modBg = Color(theme.modifierKeyColor).copy(alpha = theme.keyOpacity.coerceIn(0.25f, 1f))
+    val actionBg = Color(theme.actionKeyColor).copy(alpha = theme.keyOpacity.coerceIn(0.25f, 1f))
+    val keyBorderColor = theme.keyBorderColor?.let { Color(it) }
+        ?: Color(theme.contentColorOn(theme.keyBackgroundColor)).copy(alpha = 0.2f)
+    val keyDotColor = Color(theme.contentColorOn(theme.keyBackgroundColor, theme.keyTextColor)).copy(alpha = 0.65f)
+    val modDotColor = Color(theme.contentColorOn(theme.modifierKeyColor, theme.keyTextColor)).copy(alpha = 0.7f)
+    val actionDotColor = Color(theme.contentColorOn(theme.actionKeyColor)).copy(alpha = 0.85f)
+    val hasBorder = theme.keyBorderWidthDp > 0f
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(106.dp),
+    ) {
+        drawRect(brush = Brush.verticalGradient(listOf(bgStart, bgEnd)))
+
+        val padX = 5.dp.toPx()
+        val padY = 5.dp.toPx()
+        val rowGap = 2.8.dp.toPx()
+        val keyGap = 2.4.dp.toPx()
+        val usableW = (size.width - padX * 2).coerceAtLeast(1f)
+        val usableH = (size.height - padY * 2).coerceAtLeast(1f)
+        val rowCount = rows.size.coerceAtLeast(1)
+        val rowH = ((usableH - rowGap * (rowCount - 1)) / rowCount).coerceAtLeast(4f)
+        val cornerPx = (theme.keyCornerRadiusDp * 0.32f).dp.toPx().coerceAtMost(rowH * 0.48f)
+        val borderStrokePx = (theme.keyBorderWidthDp * 0.55f).dp.toPx().coerceIn(0.6f, 1.8f)
+
+        rows.forEachIndexed { rIdx, rowSpec ->
+            val y = padY + rIdx * (rowH + rowGap)
+            val insetFrac = rowSpec.horizontalInsetFraction.coerceIn(0f, 0.15f)
+            val rowLeft = padX + usableW * insetFrac
+            val rowW = usableW * (1f - insetFrac * 2f)
+            val totalWeight = rowSpec.keys.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(1f)
+            val totalGaps = keyGap * (rowSpec.keys.size - 1).coerceAtLeast(0)
+            val availW = (rowW - totalGaps).coerceAtLeast(1f)
+
+            var curX = rowLeft
+            rowSpec.keys.forEach { keySpec ->
+                val kw = availW * (keySpec.weight / totalWeight)
+                val fill = when {
+                    keySpec.action == KeyActionType.ENTER -> actionBg
+                    keySpec.isModifier -> modBg
+                    else -> keyBg
+                }
+                val dot = when {
+                    keySpec.action == KeyActionType.ENTER -> actionDotColor
+                    keySpec.isModifier -> modDotColor
+                    else -> keyDotColor
+                }
+                drawRoundRect(
+                    color = fill,
+                    topLeft = Offset(curX, y),
+                    size = Size(kw, rowH),
+                    cornerRadius = CornerRadius(cornerPx, cornerPx),
+                )
+                if (hasBorder) {
+                    drawRoundRect(
+                        color = keyBorderColor,
+                        topLeft = Offset(curX, y),
+                        size = Size(kw, rowH),
+                        cornerRadius = CornerRadius(cornerPx, cornerPx),
+                        style = Stroke(width = borderStrokePx),
+                    )
+                }
+                // Crisp minimal glyph bar representing key label legibility
+                val barW = when {
+                    keySpec.action == KeyActionType.SPACE -> (kw * 0.36f).coerceAtMost(28.dp.toPx())
+                    keySpec.isModifier -> (kw * 0.42f).coerceAtMost(12.dp.toPx())
+                    else -> (kw * 0.34f).coerceIn(2.2.dp.toPx(), 6.dp.toPx())
+                }
+                val barH = (rowH * 0.16f).coerceIn(1.5.dp.toPx(), 2.6.dp.toPx())
+                drawRoundRect(
+                    color = dot,
+                    topLeft = Offset(curX + (kw - barW) * 0.5f, y + (rowH - barH) * 0.5f),
+                    size = Size(barW, barH),
+                    cornerRadius = CornerRadius(barH * 0.5f, barH * 0.5f),
+                )
+                curX += kw + keyGap
             }
         }
     }

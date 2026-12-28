@@ -1,5 +1,16 @@
 package io.github.aayushvaishnav.lowkey.ime.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aayushvaishnav.lowkey.core.animation.KeyFxConfig
@@ -82,6 +94,7 @@ fun HistoryPanel(
     languageLayout: KeyboardLayoutSpec = BuiltInLayouts.EN_SIMPLE,
     symbolLayout: KeyboardLayoutSpec = BuiltInLayouts.SYM_SIMPLE,
     fxConfig: KeyFxConfig = KeyFxConfig(),
+    panelHeightDp: Dp = 280.dp,
 ) {
     var activeTab by remember { mutableStateOf(HistoryTab.CLIPBOARD) }
     var searchOpen by remember { mutableStateOf(false) }
@@ -96,12 +109,13 @@ fun HistoryPanel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(bg),
+            .background(bg)
+            .animateContentSize(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (searchOpen) 160.dp else 264.dp)
+                .height(if (searchOpen) 160.dp else panelHeightDp)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
         // Segmented Header
@@ -127,11 +141,16 @@ fun HistoryPanel(
             ) {
                 HistoryTab.entries.forEach { tab ->
                     val selected = tab == activeTab
+                    val pillBg by animateColorAsState(
+                        targetValue = if (selected) accent.copy(alpha = 0.22f) else Color.Transparent,
+                        animationSpec = tween(140),
+                        label = "history_tab_bg",
+                    )
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) accent.copy(alpha = 0.22f) else Color.Transparent)
+                            .background(pillBg)
                             .clickable { activeTab = tab }
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
@@ -199,7 +218,18 @@ fun HistoryPanel(
 
         Spacer(Modifier.height(6.dp))
 
-        when (activeTab) {
+        AnimatedContent(
+            targetState = activeTab,
+            transitionSpec = {
+                val forward = targetState.ordinal >= initialState.ordinal
+                val dir = if (forward) 1 else -1
+                (slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium)) { dir * it / 6 } + fadeIn(tween(130))) togetherWith
+                    (slideOutHorizontally(tween(100)) { -dir * it / 10 } + fadeOut(tween(90)))
+            },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            label = "history_panel_tab",
+        ) { currentTab ->
+        when (currentTab) {
             HistoryTab.CLIPBOARD -> {
                 val filtered = clipboardItems.filter {
                     query.isBlank() || (it.text?.contains(query, ignoreCase = true) == true)
@@ -221,6 +251,7 @@ fun HistoryPanel(
                         items(filtered, key = { it.id }) { item ->
                             Column(
                                 modifier = Modifier
+                                    .height(94.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(cardBg)
                                     .clickable {
@@ -232,10 +263,11 @@ fun HistoryPanel(
                                     text = item.text ?: "[Image clip]",
                                     color = fg,
                                     fontSize = 12.sp,
+                                    lineHeight = 15.sp,
                                     maxLines = 3,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.weight(1f))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -365,6 +397,7 @@ fun HistoryPanel(
                     }
                 }
             }
+        }
         }
         }
 

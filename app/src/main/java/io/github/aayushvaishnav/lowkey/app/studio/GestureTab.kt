@@ -1,10 +1,13 @@
 package io.github.aayushvaishnav.lowkey.app.studio
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,15 +76,23 @@ fun GestureTab(app: LowkeyApp) {
         // Gesture Design Card
         OneUiSectionHeader("Gesture design")
         OneUiCard {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Trail style", color = LowkeyColors.TextPrimary, fontSize = 15.sp)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Trail style", color = LowkeyColors.TextPrimary, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 16.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     items(GestureTrailStyle.entries) { style ->
                         val active = fxConfig.gestureTrail == style
+                        val chipBg by animateColorAsState(
+                            targetValue = if (active) LowkeyColors.AccentPurple else LowkeyColors.PillBg,
+                            animationSpec = tween(150),
+                            label = "trail_chip_bg",
+                        )
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (active) LowkeyColors.AccentPurple else LowkeyColors.PillBg)
+                                .background(chipBg)
                                 .clickable {
                                     scope.launch {
                                         app.preferencesRepository.updateFxConfig { it.copy(gestureTrail = style) }

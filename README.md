@@ -18,7 +18,7 @@ Watch the full-resolution MP4: [demo-voice-and-quick-tools.mp4](assets/demo-voic
 
 ## Installation
 
-1. Download `lowkey-v0.0.2-alpha-arm64-v8a.apk` from [GitHub Releases](https://github.com/Aayushvaishnav/Lowkey/releases).
+1. Download `lowkey-v0.0.3-alpha-arm64-v8a.apk` from [GitHub Releases](https://github.com/Aayushvaishnav/Lowkey/releases).
 2. Verify the APK checksum against the SHA-256 hash listed in the release notes if desired.
 3. Install the APK on your device.
 4. Open **Lowkey** and go to **Home** to complete the three-step setup:

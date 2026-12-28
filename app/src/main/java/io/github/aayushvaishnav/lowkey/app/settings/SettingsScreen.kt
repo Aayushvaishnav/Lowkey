@@ -1,5 +1,10 @@
 package io.github.aayushvaishnav.lowkey.app.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,20 +72,40 @@ fun SettingsScreen(
     var showClipLimitDialog by remember { mutableStateOf(false) }
     var showLongPressDialog by remember { mutableStateOf(false) }
 
+    val scrollState = rememberScrollState()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(LowkeyColors.OledBlack)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .background(LowkeyColors.OledBlack),
     ) {
-        Text(
-            text = "Lowkey Keyboard",
-            color = LowkeyColors.AccentBlue,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-        )
+        // Pinned header so scrolling content never clips into the status bar / camera cutout
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(LowkeyColors.OledBlack)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        ) {
+            Text(
+                text = "Settings",
+                color = LowkeyColors.TextPrimary,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Lowkey Keyboard · $activeThemeName",
+                color = LowkeyColors.TextSecondary,
+                fontSize = 12.sp,
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+        ) {
 
         // Languages and types
         OneUiCard {
@@ -228,15 +253,21 @@ fun SettingsScreen(
                 checked = prefs.vibrateOnKeypress,
                 onCheckedChange = { scope.launch { app.preferencesRepository.setVibrateOnKeypress(it) } },
             )
-            if (prefs.vibrateOnKeypress) {
-                OneUiDivider()
-                OneUiSliderRow(
-                    title = "Vibration strength",
-                    valueLabel = "${prefs.vibrationStrength}%",
-                    value = prefs.vibrationStrength.toFloat(),
-                    valueRange = 5f..100f,
-                    onValueChange = { scope.launch { app.preferencesRepository.setVibrationStrength(it.roundToInt()) } },
-                )
+            AnimatedVisibility(
+                visible = prefs.vibrateOnKeypress,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                Column {
+                    OneUiDivider()
+                    OneUiSliderRow(
+                        title = "Vibration strength",
+                        valueLabel = "${prefs.vibrationStrength}%",
+                        value = prefs.vibrationStrength.toFloat(),
+                        valueRange = 5f..100f,
+                        onValueChange = { scope.launch { app.preferencesRepository.setVibrationStrength(it.roundToInt()) } },
+                    )
+                }
             }
             OneUiDivider()
             OneUiToggleRow(
@@ -318,6 +349,7 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(24.dp))
+        }
     }
 
     if (showModeDialog) {
@@ -398,7 +430,7 @@ private fun <T> OptionPickerDialog(
                     ) {
                         Text(
                             text = label,
-                            color = if (active) LowkeyColors.AccentBlue else LowkeyColors.TextPrimary,
+                            color = if (active) LowkeyColors.AccentLavender else LowkeyColors.TextPrimary,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }

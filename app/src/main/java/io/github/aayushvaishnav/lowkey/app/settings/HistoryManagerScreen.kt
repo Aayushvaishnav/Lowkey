@@ -3,6 +3,16 @@ package io.github.aayushvaishnav.lowkey.app.settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +37,7 @@ import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +60,9 @@ import io.github.aayushvaishnav.lowkey.app.ui.LowkeyColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private enum class ManagerTab(val label: String) {
     CLIPBOARD("Clipboard"),
@@ -143,6 +157,11 @@ fun HistoryManagerScreen(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ManagerTab.entries.forEach { item ->
                 val active = item == tab
+                val tabBg by animateColorAsState(
+                    targetValue = if (active) LowkeyColors.AccentPurple else LowkeyColors.CardDark,
+                    animationSpec = tween(150),
+                    label = "history_mgr_tab",
+                )
                 val count = when (item) {
                     ManagerTab.CLIPBOARD -> clips.size
                     ManagerTab.VOICE -> voices.size
@@ -153,7 +172,7 @@ fun HistoryManagerScreen(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(if (active) LowkeyColors.AccentPurple else LowkeyColors.CardDark)
+                        .background(tabBg)
                         .clickable { tab = item }
                         .padding(vertical = 10.dp),
                 ) {
@@ -167,25 +186,45 @@ fun HistoryManagerScreen(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Search local history...") },
+            placeholder = { Text("Search local history...", color = LowkeyColors.TextSecondary) },
             singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = LowkeyColors.AccentPurple,
+                unfocusedBorderColor = LowkeyColors.Divider,
+                focusedTextColor = LowkeyColors.TextPrimary,
+                unfocusedTextColor = LowkeyColors.TextPrimary,
+                cursorColor = LowkeyColors.AccentPurple,
+            ),
             modifier = Modifier.fillMaxWidth(),
         )
 
         Spacer(Modifier.height(10.dp))
 
+        AnimatedContent(
+            targetState = tab,
+            transitionSpec = {
+                val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                (slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)) { dir * it / 6 } + fadeIn(tween(150))) togetherWith
+                    (slideOutHorizontally(tween(110)) { -dir * it / 10 } + fadeOut(tween(100)))
+            },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            label = "history_manager_content",
+        ) { currentTab ->
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            when (tab) {
+            when (currentTab) {
                 ManagerTab.CLIPBOARD -> {
                     val list = clips.filter { query.isBlank() || it.text?.contains(query, ignoreCase = true) == true }
                     items(list, key = { it.id }) { item ->
+                        val timeStr = formatHistoryTimestamp(item.createdAt)
                         HistoryRowCard(
                             primary = item.text ?: "[Image URI: ${item.imageUri}]",
-                            meta = if (item.isPinned) "Pinned" else "Recent",
+                            meta = if (item.isPinned) "Pinned · $timeStr" else timeStr,
                             onDelete = { scope.launch { app.historyRepository.deleteClipboardItem(item.id) } },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
@@ -194,8 +233,9 @@ fun HistoryManagerScreen(
                     items(list, key = { it.id }) { item ->
                         HistoryRowCard(
                             primary = item.transcript,
-                            meta = "${item.modelId} · ${item.inferenceMs} ms",
+                            meta = "${item.modelId} · ${item.inferenceMs} ms · ${formatHistoryTimestamp(item.createdAt)}",
                             onDelete = { scope.launch { app.historyRepository.deleteVoiceItem(item.id) } },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
@@ -204,12 +244,14 @@ fun HistoryManagerScreen(
                     items(list, key = { it.id }) { item ->
                         HistoryRowCard(
                             primary = item.text,
-                            meta = item.packageName ?: "Local",
+                            meta = "${item.packageName ?: "Local"} · ${formatHistoryTimestamp(item.createdAt)}",
                             onDelete = { scope.launch { app.historyRepository.deleteTypingItem(item.id) } },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
             }
+        }
         }
     }
 
@@ -238,9 +280,10 @@ private fun HistoryRowCard(
     primary: String,
     meta: String,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(LowkeyColors.CardDark)
@@ -259,5 +302,17 @@ private fun HistoryRowCard(
             tint = LowkeyColors.TextSecondary,
             modifier = Modifier.size(22.dp).clickable(onClick = onDelete),
         )
+    }
+}
+
+private fun formatHistoryTimestamp(epochMs: Long): String {
+    val diffMs = (System.currentTimeMillis() - epochMs).coerceAtLeast(0L)
+    val mins = diffMs / 60_000L
+    val hours = mins / 60L
+    return when {
+        mins < 1L -> "Just now"
+        mins < 60L -> "${mins}m ago"
+        hours < 24L -> "${hours}h ago"
+        else -> SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(epochMs))
     }
 }

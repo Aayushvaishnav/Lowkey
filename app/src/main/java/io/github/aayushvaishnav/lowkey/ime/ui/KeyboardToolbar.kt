@@ -1,5 +1,16 @@
 package io.github.aayushvaishnav.lowkey.ime.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aayushvaishnav.lowkey.core.animation.KeyPressEffect
@@ -79,93 +91,108 @@ fun KeyboardToolbar(
     val accent = Color(theme.accentColor)
     val showSuggestions = currentWord.isNotEmpty() && suggestions.isNotEmpty() && !forceToolbarVisible
 
-    Row(
+    AnimatedContent(
+        targetState = showSuggestions,
+        transitionSpec = {
+            if (targetState) {
+                (fadeIn(tween(120)) + slideInVertically(tween(130)) { -it / 3 }) togetherWith
+                    (fadeOut(tween(90)) + slideOutVertically(tween(100)) { it / 3 })
+            } else {
+                (fadeIn(tween(120)) + slideInVertically(tween(130)) { it / 3 }) togetherWith
+                    (fadeOut(tween(90)) + slideOutVertically(tween(100)) { -it / 3 })
+            }
+        },
         modifier = modifier
             .fillMaxWidth()
             .height(44.dp)
             .background(bgColor)
             .padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (showSuggestions) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onToggleForceToolbar),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    contentDescription = "Show toolbar",
-                    tint = iconColor.copy(alpha = 0.8f),
-                )
-            }
-            suggestions.take(3).forEachIndexed { idx, suggestion ->
-                if (idx > 0) {
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(18.dp)
-                            .background(iconColor.copy(alpha = 0.16f))
-                    )
-                }
+        label = "toolbar_suggestions_swap",
+    ) { showingSuggestions ->
+        Row(
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showingSuggestions) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onSuggestionClick(suggestion) }
-                        .padding(horizontal = 6.dp),
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onToggleForceToolbar),
                 ) {
-                    Text(
-                        text = suggestion,
-                        color = if (idx == 0) accent else iconColor,
-                        fontSize = 15.sp,
-                        fontWeight = if (idx == 0) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                        contentDescription = "Show toolbar",
+                        tint = iconColor.copy(alpha = 0.8f),
                     )
                 }
-            }
-        } else {
-            val visibleSlots = slots.filter { slot ->
-                if (slot == ToolbarSlot.CLIPBOARD && !canShowHistoryUi) false else true
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                visibleSlots.forEach { slot ->
-                    val tint = when {
-                        slot == ToolbarSlot.INCOGNITO && incognitoMode -> accent
-                        slot == ToolbarSlot.VOICE -> iconColor
-                        else -> iconColor.copy(alpha = 0.9f)
+                suggestions.take(3).forEachIndexed { idx, suggestion ->
+                    if (idx > 0) {
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(18.dp)
+                                .background(iconColor.copy(alpha = 0.16f))
+                        )
                     }
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .clickable { onSlotClick(slot) },
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onSuggestionClick(suggestion) }
+                            .padding(horizontal = 6.dp),
                     ) {
-                        Icon(
-                            imageVector = iconForSlot(slot),
-                            contentDescription = slot.displayName,
-                            tint = tint,
-                            modifier = Modifier.size(22.dp),
+                        Text(
+                            text = suggestion,
+                            color = if (idx == 0) accent else iconColor,
+                            fontSize = 15.sp,
+                            fontWeight = if (idx == 0) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        if (slot == ToolbarSlot.OVERFLOW && incognitoMode) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(6.dp)
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(accent)
+                    }
+                }
+            } else {
+                val visibleSlots = slots.filter { slot ->
+                    if (slot == ToolbarSlot.CLIPBOARD && !canShowHistoryUi) false else true
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    visibleSlots.forEach { slot ->
+                        val tint = when {
+                            slot == ToolbarSlot.INCOGNITO && incognitoMode -> accent
+                            slot == ToolbarSlot.VOICE -> iconColor
+                            else -> iconColor.copy(alpha = 0.9f)
+                        }
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .clickable { onSlotClick(slot) },
+                        ) {
+                            Icon(
+                                imageVector = iconForSlot(slot),
+                                contentDescription = slot.displayName,
+                                tint = tint,
+                                modifier = Modifier.size(22.dp),
                             )
+                            if (slot == ToolbarSlot.OVERFLOW && incognitoMode) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(6.dp)
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(accent)
+                                )
+                            }
                         }
                     }
                 }
@@ -175,7 +202,7 @@ fun KeyboardToolbar(
 }
 
 private fun iconForSlot(slot: ToolbarSlot): ImageVector = when (slot) {
-    ToolbarSlot.VOICE -> Icons.Rounded.AutoAwesome
+    ToolbarSlot.VOICE -> Icons.Rounded.Mic
     ToolbarSlot.EMOJI -> Icons.Rounded.SentimentSatisfiedAlt
     ToolbarSlot.TOOLS -> Icons.Rounded.OpenWith
     ToolbarSlot.CLIPBOARD -> Icons.Rounded.ContentPaste
@@ -209,6 +236,7 @@ fun OverflowDrawerPanel(
     onSelectPressEffect: (KeyPressEffect) -> Unit,
     onToggleIncognito: () -> Unit,
     onOpenSettings: () -> Unit,
+    panelHeightDp: Dp = 280.dp,
 ) {
     var subMenu by remember { mutableStateOf(OverflowSubMenu.NONE) }
     val bg = Color(theme.backgroundColor)
@@ -219,7 +247,7 @@ fun OverflowDrawerPanel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(238.dp)
+            .height(panelHeightDp)
             .background(bg)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
@@ -256,8 +284,24 @@ fun OverflowDrawerPanel(
 
         Spacer(Modifier.height(10.dp))
 
-        when (subMenu) {
+        AnimatedContent(
+            targetState = subMenu,
+            transitionSpec = {
+                val forward = targetState != OverflowSubMenu.NONE
+                if (forward) {
+                    (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)) { it / 5 } + fadeIn(tween(140))) togetherWith
+                        (slideOutHorizontally(tween(110)) { -it / 8 } + fadeOut(tween(100)))
+                } else {
+                    (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)) { -it / 5 } + fadeIn(tween(140))) togetherWith
+                        (slideOutHorizontally(tween(110)) { it / 8 } + fadeOut(tween(100)))
+                }
+            },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            label = "overflow_submenu",
+        ) { currentSubMenu ->
+        when (currentSubMenu) {
             OverflowSubMenu.NONE -> {
+                Column(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                 val row1 = listOf(
                     Triple("Modes", Icons.Rounded.GridView) { subMenu = OverflowSubMenu.MODES },
                     Triple("Text Edit", Icons.Rounded.OpenWith) { onOpenTextEdit() },
@@ -296,6 +340,7 @@ fun OverflowDrawerPanel(
                             }
                         }
                     }
+                }
                 }
             }
 
@@ -423,6 +468,7 @@ fun OverflowDrawerPanel(
                     }
                 }
             }
+        }
         }
     }
 }

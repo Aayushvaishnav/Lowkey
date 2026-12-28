@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.aayushvaishnav.lowkey.asr.AsrModelDescriptor
@@ -83,6 +84,7 @@ fun VoiceOverlayPanel(
     onCancel: () -> Unit,
     onClear: () -> Unit,
     onInsertPreview: (String) -> Unit,
+    panelHeightDp: Dp = 280.dp,
 ) {
     val bg = Color(theme.backgroundColor)
     val cardBg = Color(theme.modifierKeyColor)
@@ -95,7 +97,7 @@ fun VoiceOverlayPanel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(256.dp)
+            .height(panelHeightDp)
             .background(bg)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {

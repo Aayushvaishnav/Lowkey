@@ -6,6 +6,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -145,91 +154,112 @@ private fun LowkeyCompanionApp(
         subRoute = SubRoute.None
     }
 
-    if (subRoute != SubRoute.None) {
-        Scaffold(containerColor = LowkeyColors.OledBlack) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .background(LowkeyColors.OledBlack),
-            ) {
-                when (val route = subRoute) {
-                    is SubRoute.ThemeEditor -> ThemeEditorScreen(
-                        app = app,
-                        themeId = route.themeId,
-                        onBack = { subRoute = SubRoute.None },
-                    )
-                    SubRoute.HistoryManager -> HistoryManagerScreen(
-                        app = app,
-                        onBack = { subRoute = SubRoute.None },
-                    )
-                    SubRoute.Shortcuts -> ShortcutsScreen(
-                        app = app,
-                        onBack = { subRoute = SubRoute.None },
-                    )
-                    SubRoute.PrivacyAudit -> PrivacyAuditScreen(
-                        onBack = { subRoute = SubRoute.None },
-                    )
-                    SubRoute.None -> Unit
-                }
-            }
-        }
-        return
-    }
-
-    Scaffold(
-        containerColor = LowkeyColors.OledBlack,
-        bottomBar = {
-            NavigationBar(
-                containerColor = LowkeyColors.OledBlack,
-                contentColor = LowkeyColors.TextPrimary,
-            ) {
-                MainTab.entries.forEach { tab ->
-                    val selected = tab == externalTab
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { onTabChange(tab) },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = { Text(tab.label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = LowkeyColors.TextPrimary,
-                            selectedTextColor = LowkeyColors.TextPrimary,
-                            unselectedIconColor = LowkeyColors.TextSecondary,
-                            unselectedTextColor = LowkeyColors.TextSecondary,
-                            indicatorColor = LowkeyColors.AccentPurple.copy(alpha = 0.25f),
-                        ),
-                    )
-                }
+    AnimatedContent(
+        targetState = subRoute,
+        transitionSpec = {
+            val pushing = targetState != SubRoute.None
+            if (pushing) {
+                (slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)) { it / 3 } + fadeIn(tween(180))) togetherWith
+                    (slideOutHorizontally(tween(160)) { -it / 8 } + fadeOut(tween(140)))
+            } else {
+                (slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)) { -it / 6 } + fadeIn(tween(160))) togetherWith
+                    (slideOutHorizontally(tween(160)) { it / 3 } + fadeOut(tween(140)))
             }
         },
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(LowkeyColors.OledBlack),
-        ) {
-            when (externalTab) {
-                MainTab.HOME -> HomeScreen(
-                    app = app,
-                    onNavigateStudio = { onTabChange(MainTab.STUDIO) },
-                    onNavigateVoice = { onTabChange(MainTab.VOICE) },
-                    onNavigateHistory = { subRoute = SubRoute.HistoryManager },
-                    onNavigatePrivacy = { subRoute = SubRoute.PrivacyAudit },
-                )
-                MainTab.STUDIO -> StudioScreen(
-                    app = app,
-                    onOpenThemeEditor = { themeId -> subRoute = SubRoute.ThemeEditor(themeId) },
-                )
-                MainTab.VOICE -> VoiceHubScreen(app = app)
-                MainTab.SETTINGS -> SettingsScreen(
-                    app = app,
-                    onOpenStudio = { onTabChange(MainTab.STUDIO) },
-                    onOpenVoiceHub = { onTabChange(MainTab.VOICE) },
-                    onOpenShortcuts = { subRoute = SubRoute.Shortcuts },
-                    onOpenHistoryManager = { subRoute = SubRoute.HistoryManager },
-                    onOpenPrivacyAudit = { subRoute = SubRoute.PrivacyAudit },
-                )
+        label = "companion_route_transition",
+    ) { activeSubRoute ->
+        if (activeSubRoute != SubRoute.None) {
+            Scaffold(containerColor = LowkeyColors.OledBlack) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .background(LowkeyColors.OledBlack),
+                ) {
+                    when (activeSubRoute) {
+                        is SubRoute.ThemeEditor -> ThemeEditorScreen(
+                            app = app,
+                            themeId = activeSubRoute.themeId,
+                            onBack = { subRoute = SubRoute.None },
+                        )
+                        SubRoute.HistoryManager -> HistoryManagerScreen(
+                            app = app,
+                            onBack = { subRoute = SubRoute.None },
+                        )
+                        SubRoute.Shortcuts -> ShortcutsScreen(
+                            app = app,
+                            onBack = { subRoute = SubRoute.None },
+                        )
+                        SubRoute.PrivacyAudit -> PrivacyAuditScreen(
+                            onBack = { subRoute = SubRoute.None },
+                        )
+                        SubRoute.None -> Unit
+                    }
+                }
+            }
+        } else {
+            Scaffold(
+                containerColor = LowkeyColors.OledBlack,
+                bottomBar = {
+                    NavigationBar(
+                        containerColor = LowkeyColors.OledBlack,
+                        contentColor = LowkeyColors.TextPrimary,
+                    ) {
+                        MainTab.entries.forEach { tab ->
+                            val selected = tab == externalTab
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { onTabChange(tab) },
+                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                label = { Text(tab.label) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = LowkeyColors.TextPrimary,
+                                    selectedTextColor = LowkeyColors.TextPrimary,
+                                    unselectedIconColor = LowkeyColors.TextSecondary,
+                                    unselectedTextColor = LowkeyColors.TextSecondary,
+                                    indicatorColor = LowkeyColors.AccentPurple.copy(alpha = 0.25f),
+                                ),
+                            )
+                        }
+                    }
+                },
+            ) { innerPadding ->
+                AnimatedContent(
+                    targetState = externalTab,
+                    transitionSpec = {
+                        val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                        (slideInHorizontally(spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow)) { dir * it / 8 } + fadeIn(tween(160))) togetherWith
+                            (slideOutHorizontally(tween(120)) { -dir * it / 12 } + fadeOut(tween(110)))
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .background(LowkeyColors.OledBlack),
+                    label = "main_tab_transition",
+                ) { tab ->
+                    when (tab) {
+                        MainTab.HOME -> HomeScreen(
+                            app = app,
+                            onNavigateStudio = { onTabChange(MainTab.STUDIO) },
+                            onNavigateVoice = { onTabChange(MainTab.VOICE) },
+                            onNavigateHistory = { subRoute = SubRoute.HistoryManager },
+                            onNavigatePrivacy = { subRoute = SubRoute.PrivacyAudit },
+                        )
+                        MainTab.STUDIO -> StudioScreen(
+                            app = app,
+                            onOpenThemeEditor = { themeId -> subRoute = SubRoute.ThemeEditor(themeId) },
+                        )
+                        MainTab.VOICE -> VoiceHubScreen(app = app)
+                        MainTab.SETTINGS -> SettingsScreen(
+                            app = app,
+                            onOpenStudio = { onTabChange(MainTab.STUDIO) },
+                            onOpenVoiceHub = { onTabChange(MainTab.VOICE) },
+                            onOpenShortcuts = { subRoute = SubRoute.Shortcuts },
+                            onOpenHistoryManager = { subRoute = SubRoute.HistoryManager },
+                            onOpenPrivacyAudit = { subRoute = SubRoute.PrivacyAudit },
+                        )
+                    }
+                }
             }
         }
     }

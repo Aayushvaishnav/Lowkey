@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,6 +73,7 @@ import io.github.aayushvaishnav.lowkey.core.prefs.UserPreferences
 import io.github.aayushvaishnav.lowkey.core.theme.BuiltInThemes
 import io.github.aayushvaishnav.lowkey.ime.LayerMode
 import io.github.aayushvaishnav.lowkey.ime.ui.KeyboardSurface
+import io.github.aayushvaishnav.lowkey.ime.ui.MiniatureKeyboardCanvas
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -299,6 +302,14 @@ private fun LayoutGridSection(
         ) {
             pair.forEach { spec ->
                 val selected = spec.id == activeId
+                val borderColor by animateColorAsState(
+                    targetValue = if (selected) LowkeyColors.AccentPurple else LowkeyColors.Divider,
+                    animationSpec = tween(160),
+                    label = "layout_tile_border",
+                )
+                val shortLabel = spec.name
+                    .removePrefix("English (India) — ")
+                    .removePrefix("English — ")
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.weight(1f),
@@ -309,42 +320,35 @@ private fun LayoutGridSection(
                             .clip(RoundedCornerShape(12.dp))
                             .border(
                                 width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) LowkeyColors.AccentPurple else LowkeyColors.Divider,
+                                color = borderColor,
                                 shape = RoundedCornerShape(12.dp),
                             )
                             .clickable { onSelect(spec) },
                     ) {
-                        KeyboardSurface(
-                            layout = if (layerMode == LayerMode.LETTERS) spec else BuiltInLayouts.EN_SIMPLE,
-                            symbolLayout = if (layerMode != LayerMode.LETTERS) spec else BuiltInLayouts.SYM_SIMPLE,
+                        MiniatureKeyboardCanvas(
+                            layout = spec,
                             theme = BuiltInThemes.OLED_DARK,
-                            layerMode = layerMode,
                             showNumberRow = false,
-                            isMiniature = true,
                         )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
                         if (selected) {
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
                                 contentDescription = "Active",
                                 tint = LowkeyColors.AccentPurple,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(4.dp)
-                                    .size(16.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Black),
+                                modifier = Modifier.size(14.dp),
                             )
                         }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
                         Text(
-                            text = spec.name,
-                            color = if (selected) LowkeyColors.AccentBlue else LowkeyColors.TextPrimary,
+                            text = shortLabel,
+                            color = if (selected) LowkeyColors.AccentLavender else LowkeyColors.TextPrimary,
                             fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),

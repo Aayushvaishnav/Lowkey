@@ -10,13 +10,20 @@ import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +63,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -183,19 +191,14 @@ fun HomeScreen(
             }
         }
 
-        // 3-Step Setup Wizard Card (auto-collapses when all 3 steps complete)
-        OneUiCard {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (imeEnabled && imeDefault && micGranted) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = LowkeyColors.AccentGreen, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text("Active Default Keyboard", color = LowkeyColors.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Lowkey is enabled, selected, and ready for offline voice.", color = LowkeyColors.TextSecondary, fontSize = 12.sp)
-                        }
-                    }
-                } else {
+        // 3-Step Setup Wizard Card (auto-hides once all 3 steps complete; top-right pill shows Active IME)
+        AnimatedVisibility(
+            visible = !(imeEnabled && imeDefault && micGranted),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            OneUiCard {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Quick Setup", color = LowkeyColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     SetupStepRow(
                         step = 1,
@@ -239,7 +242,7 @@ fun HomeScreen(
                 OutlinedTextField(
                     value = sandboxText,
                     onValueChange = { sandboxText = it },
-                    placeholder = { Text("Try typing or tapping 🎙 here...", color = LowkeyColors.TextSecondary) },
+                    placeholder = { Text("Try typing or tapping the mic icon...", color = LowkeyColors.TextSecondary) },
                     minLines = 3,
                     maxLines = 5,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -247,7 +250,7 @@ fun HomeScreen(
                         unfocusedBorderColor = LowkeyColors.Divider,
                         focusedTextColor = LowkeyColors.TextPrimary,
                         unfocusedTextColor = LowkeyColors.TextPrimary,
-                        cursorColor = LowkeyColors.AccentBlue,
+                        cursorColor = LowkeyColors.AccentPurple,
                     ),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -255,8 +258,11 @@ fun HomeScreen(
             }
         }
 
-        // 2x2 Quick Status Cards
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 2x2 Quick Status Cards (equal height rows)
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             QuickStatusCard(
                 icon = Icons.Rounded.Mic,
                 iconTint = LowkeyColors.AccentBlue,
@@ -264,7 +270,7 @@ fun HomeScreen(
                 value = activeModel?.displayName ?: "Download Model",
                 subtitle = if (activeModel != null) "${activeModel.mode.label} · Ready" else "From 29.9 MB",
                 onClick = onNavigateVoice,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             QuickStatusCard(
                 icon = Icons.Rounded.Palette,
@@ -273,19 +279,22 @@ fun HomeScreen(
                 value = activeThemeName,
                 subtitle = "FX: ${prefs.fxConfig.pressEffect.displayName}",
                 onClick = onNavigateStudio,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             QuickStatusCard(
                 icon = Icons.Rounded.Shield,
                 iconTint = LowkeyColors.AccentGreen,
                 title = "Privacy Shield",
                 value = "Zero Telemetry",
-                subtitle = "Backup off · Network only for model downloads",
+                subtitle = "Backup off · Local models only",
                 onClick = onNavigatePrivacy,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             QuickStatusCard(
                 icon = Icons.Rounded.History,
@@ -294,7 +303,7 @@ fun HomeScreen(
                 value = "$clipCount Clip · $voiceCount Voice",
                 subtitle = "100% on-device · Manage",
                 onClick = onNavigateHistory,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
 
@@ -365,8 +374,22 @@ private fun QuickStatusCard(
     ) {
         Icon(icon, contentDescription = title, tint = iconTint, modifier = Modifier.size(22.dp))
         Text(title, color = LowkeyColors.TextSecondary, fontSize = 12.sp)
-        Text(value, color = LowkeyColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text(subtitle, color = LowkeyColors.TextSecondary, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2)
+        Text(
+            text = value,
+            color = LowkeyColors.TextPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = subtitle,
+            color = LowkeyColors.TextSecondary,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
